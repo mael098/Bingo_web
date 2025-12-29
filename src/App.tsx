@@ -16,7 +16,7 @@ const items2: MenuProps['items'] = [UserOutlined, LaptopOutlined, NotificationOu
     const key = String(index + 1);
 
     const isUsers = key === '1';
-    const label = isUsers ? 'usuarios' : `subnav ${key}`;
+    const label = isUsers ? 'Usuarios' : `subnav ${key}`;
     const childrenCount = isUsers ? 2 : 4;
 
     return {
@@ -27,7 +27,7 @@ const items2: MenuProps['items'] = [UserOutlined, LaptopOutlined, NotificationOu
         const subKey = index * 4 + j + 1;
         return {
           key: subKey,
-          label: `option${subKey}`,
+          label: subKey === 1 ? 'Listado' : `option${subKey}`,
         };
       }),
     };
