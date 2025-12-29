@@ -1,10 +1,10 @@
-import React from 'react';
-import { LaptopOutlined, NotificationOutlined, UserOutlined } from '@ant-design/icons';
+import React, { useState } from 'react';
+import { LaptopOutlined, MenuOutlined, NotificationOutlined, UserOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
-import { Breadcrumb, Layout, Menu, theme } from 'antd';
+import { Layout, Menu, theme } from 'antd';
 import { Outlet } from "react-router-dom";
 
-const { Header, Content, Footer, Sider } = Layout;
+const { Header, Content, Sider } = Layout;
 
 const items1: MenuProps['items'] = ['1', '2', '3'].map((key) => ({
   key,
@@ -38,6 +38,7 @@ const App: React.FC = () => {
   const {
     token: { colorBgContainer, borderRadiusLG },
   } = theme.useToken();
+  const [collapsed, setCollapsed] = useState(false);
 
   return (
     <Layout>
@@ -45,9 +46,32 @@ const App: React.FC = () => {
         style={{
           display: 'flex',
           alignItems: 'center',
+          padding: 0,
           background: 'linear-gradient(90deg, #ffb347 0%, #ff7a18 100%)',
         }}
       >
+        <button
+          type="button"
+          onClick={() => setCollapsed((prev) => !prev)}
+          aria-label={collapsed ? 'Abrir menu' : 'Cerrar menu'}
+          style={{
+            width: 40,
+            height: 40,
+            border: 'none',
+            background: 'transparent',
+            cursor: 'pointer',
+            color: '#fff',
+            fontSize: 18,
+            marginRight: 8,
+            padding: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            lineHeight: 1,
+          }}
+        >
+          <MenuOutlined />
+        </button>
         <div className="demo-logo" />
         <Menu
           theme="dark"
@@ -57,15 +81,20 @@ const App: React.FC = () => {
           style={{ flex: 1, minWidth: 0, background: 'transparent' }}
         />
       </Header>
-      <div style={{ padding: '0 48px' }}>
-        <Breadcrumb
-          style={{ margin: '16px 0' }}
-          items={[{ title: 'Home' }, { title: 'List' }, { title: 'App' }]}
-        />
+      <div style={{ padding: 0 }}>
         <Layout
           style={{ padding: '24px 0', background: colorBgContainer, borderRadius: borderRadiusLG }}
         >
-          <Sider style={{ background: colorBgContainer }} width={200}>
+          <Sider
+            style={{ background: colorBgContainer }}
+            width={200}
+            collapsible
+            collapsed={collapsed}
+            onCollapse={(value) => setCollapsed(value)}
+            trigger={null}
+            breakpoint="lg"
+            collapsedWidth={0}
+          >
             <Menu
               mode="inline"
               defaultSelectedKeys={['1']}
@@ -79,9 +108,6 @@ const App: React.FC = () => {
           </Content>
         </Layout>
       </div>
-      <Footer style={{ textAlign: 'center' }}>
-        Ant Design ©{new Date().getFullYear()} Created by Ant UED
-      </Footer>
     </Layout>
   );
 };
