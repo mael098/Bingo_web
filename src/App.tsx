@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { IdcardOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { Layout, Menu, theme } from 'antd';
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 const { Header, Content, Sider } = Layout;
 
@@ -16,19 +16,21 @@ const items2: MenuProps['items'] = [UserOutlined, IdcardOutlined].map((icon, ind
 
     const isUsers = key === '1';
     const label = isUsers ? 'Usuarios' : 'Credenciales';
-    const childrenCount = isUsers ? 2 : 2;
+    const children = isUsers
+      ? [
+          { key: '/listado', label: 'Listado' },
+          { key: '/ubicaciones', label: 'Ubicaciones' },
+        ]
+      : [
+          { key: 'option5', label: 'option5' },
+          { key: 'option6', label: 'option6' },
+        ];
 
     return {
       key: `sub${key}`,
       icon: React.createElement(icon),
       label,
-      children: Array.from({ length: childrenCount }).map((_, j) => {
-        const subKey = index * 4 + j + 1;
-        return {
-          key: subKey,
-          label: subKey === 1 ? 'Listado' : subKey === 2 ? 'Ubicaciones' : `option${subKey}`,
-        };
-      }),
+      children,
     };
   },
 );
@@ -38,6 +40,9 @@ const App: React.FC = () => {
     token: { colorBgContainer, borderRadiusLG },
   } = theme.useToken();
   const [collapsed, setCollapsed] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const selectedKeys = [location.pathname];
 
   return (
     <Layout>
@@ -96,10 +101,15 @@ const App: React.FC = () => {
           >
             <Menu
               mode="inline"
-              defaultSelectedKeys={['1']}
+              selectedKeys={selectedKeys}
               defaultOpenKeys={['sub1']}
               style={{ height: '100%' }}
               items={items2}
+              onClick={({ key }) => {
+                if (typeof key === 'string' && key.startsWith('/')) {
+                  navigate(key);
+                }
+              }}
             />
           </Sider>
           <Content style={{ padding: "0 24px", minHeight: 280 }}>
