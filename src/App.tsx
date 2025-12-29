@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LaptopOutlined, MenuOutlined, NotificationOutlined, UserOutlined } from '@ant-design/icons';
+import { IdcardOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { Layout, Menu, theme } from 'antd';
 import { Outlet } from "react-router-dom";
@@ -11,13 +11,12 @@ const items1: MenuProps['items'] = ['1', '2', '3'].map((key) => ({
   label: `nav ${key}`,
 }));
 
-const items2: MenuProps['items'] = [UserOutlined, LaptopOutlined, NotificationOutlined].map(
-  (icon, index) => {
+const items2: MenuProps['items'] = [UserOutlined, IdcardOutlined].map((icon, index) => {
     const key = String(index + 1);
 
     const isUsers = key === '1';
-    const label = isUsers ? 'Usuarios' : `subnav ${key}`;
-    const childrenCount = isUsers ? 2 : 4;
+    const label = isUsers ? 'Usuarios' : 'Credenciales';
+    const childrenCount = isUsers ? 2 : 2;
 
     return {
       key: `sub${key}`,
@@ -27,7 +26,7 @@ const items2: MenuProps['items'] = [UserOutlined, LaptopOutlined, NotificationOu
         const subKey = index * 4 + j + 1;
         return {
           key: subKey,
-          label: subKey === 1 ? 'Listado' : `option${subKey}`,
+          label: subKey === 1 ? 'Listado' : subKey === 2 ? 'Ubicaciones' : `option${subKey}`,
         };
       }),
     };
