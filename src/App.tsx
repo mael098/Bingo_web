@@ -2,6 +2,7 @@ import React from 'react';
 import { LaptopOutlined, NotificationOutlined, UserOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { Breadcrumb, Layout, Menu, theme } from 'antd';
+import { Outlet } from "react-router-dom";
 
 const { Header, Content, Footer, Sider } = Layout;
 
@@ -63,7 +64,9 @@ const App: React.FC = () => {
               items={items2}
             />
           </Sider>
-          <Content style={{ padding: '0 24px', minHeight: 280 }}>Content</Content>
+          <Content style={{ padding: "0 24px", minHeight: 280 }}>
+               <Outlet />
+          </Content>
         </Layout>
       </div>
       <Footer style={{ textAlign: 'center' }}>
