@@ -15,11 +15,15 @@ const items2: MenuProps['items'] = [UserOutlined, LaptopOutlined, NotificationOu
   (icon, index) => {
     const key = String(index + 1);
 
+    const isUsers = key === '1';
+    const label = isUsers ? 'usuarios' : `subnav ${key}`;
+    const childrenCount = isUsers ? 2 : 4;
+
     return {
       key: `sub${key}`,
       icon: React.createElement(icon),
-      label: `subnav ${key}`,
-      children: Array.from({ length: 4 }).map((_, j) => {
+      label,
+      children: Array.from({ length: childrenCount }).map((_, j) => {
         const subKey = index * 4 + j + 1;
         return {
           key: subKey,
@@ -37,14 +41,20 @@ const App: React.FC = () => {
 
   return (
     <Layout>
-      <Header style={{ display: 'flex', alignItems: 'center' }}>
+      <Header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          background: 'linear-gradient(90deg, #ffb347 0%, #ff7a18 100%)',
+        }}
+      >
         <div className="demo-logo" />
         <Menu
           theme="dark"
           mode="horizontal"
           defaultSelectedKeys={['2']}
           items={items1}
-          style={{ flex: 1, minWidth: 0 }}
+          style={{ flex: 1, minWidth: 0, background: 'transparent' }}
         />
       </Header>
       <div style={{ padding: '0 48px' }}>
