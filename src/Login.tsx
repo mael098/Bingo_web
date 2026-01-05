@@ -5,7 +5,12 @@ export default function Login() {
   const navigate = useNavigate();
 
   const onFinish = () => {
-    localStorage.setItem("auth", "true");
+    const now = new Date();
+    // Establecer la expiración para 3 horas a partir de ahora
+    const item = {
+      expiry: now.getTime() + 3 * 60 * 60 * 1000,
+    };
+    localStorage.setItem("session", JSON.stringify(item));
     navigate("/", { replace: true });
   };
 

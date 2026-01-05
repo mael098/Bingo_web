@@ -6,11 +6,6 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 const { Header, Content, Sider } = Layout;
 
-const items1: MenuProps['items'] = ['1', '2', '3'].map((key) => ({
-  key,
-  label: `nav ${key}`,
-}));
-
 const items2: MenuProps['items'] = [UserOutlined, IdcardOutlined].map((icon, index) => {
     const key = String(index + 1);
 
@@ -77,13 +72,7 @@ const App: React.FC = () => {
           <MenuOutlined />
         </button>
         <div className="demo-logo" />
-        <Menu
-          theme="dark"
-          mode="horizontal"
-          defaultSelectedKeys={['2']}
-          items={items1}
-          style={{ flex: 1, minWidth: 0, background: 'transparent' }}
-        />
+        
       </Header>
       <div style={{ padding: 0 }}>
         <Layout
