@@ -348,52 +348,57 @@ const Listado: React.FC = () => {
           style={{ marginTop: 16 }}
         />
       )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}>
-        <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px' }}>
-          <legend style={{ padding: '0 6px' }}>Filtro</legend>
-          <Radio.Group
-            onChange={(event) => {
-              setFiltroSeleccionado(event.target.value);
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 16 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', flex: '1 1 500px' }}>
+          <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px', borderRadius: 4 }}>
+            <legend style={{ padding: '0 6px' }}>Filtro</legend>
+            <Radio.Group
+              onChange={(event) => {
+                setFiltroSeleccionado(event.target.value);
+                setPage(1);
+              }}
+              value={filtroSeleccionado}
+            >
+              <Radio value="tipo">Tipo</Radio>
+              <Radio value="seccional">Seccional</Radio>
+              <Radio value="municipio">Municipio</Radio>
+            </Radio.Group>
+          </fieldset>
+          <Input
+            placeholder="Buscar..."
+            style={{ width: 'auto', flexGrow: 1, minWidth: 150 }}
+            value={textoBusqueda}
+            onChange={(event) => setTextoBusqueda(event.target.value)}
+            onPressEnter={() => {
+              setTextoFiltro(textoBusqueda);
               setPage(1);
             }}
-            value={filtroSeleccionado}
+          />
+          <Button
+            onClick={() => {
+              setTextoFiltro(textoBusqueda);
+              setPage(1);
+            }}
           >
-            <Radio value="tipo">Tipo</Radio>
-            <Radio value="seccional">Seccional</Radio>
-            <Radio value="municipio">Municipio</Radio>
-          </Radio.Group>
-        </fieldset>
-        <Input
-          placeholder="Buscar..."
-          style={{ width: 220 }}
-          value={textoBusqueda}
-          onChange={(event) => setTextoBusqueda(event.target.value)}
-          onPressEnter={() => {
-            setTextoFiltro(textoBusqueda);
-            setPage(1);
-          }}
-        />
-        <Button
-          onClick={() => {
-            setTextoFiltro(textoBusqueda);
-            setPage(1);
-          }}
-        >
-          Filtrar
-        </Button>
-        <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px' }}>
-          <legend style={{ padding: '0 6px' }}>Formato</legend>
-          <Radio.Group
-            onChange={(event) => setFormatoSeleccionado(event.target.value)}
-            value={formatoSeleccionado}
-          >
-            <Radio value="pdf">PDF</Radio>
-            <Radio value="excel">Excel</Radio>
-          </Radio.Group>
-        </fieldset>
-        <Button onClick={manejarReporte} loading={exporting}>
-          Reportar
-        </Button>
+            Filtrar
+          </Button>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', flex: '1 1 auto' }}>
+          <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px', borderRadius: 4 }}>
+            <legend style={{ padding: '0 6px' }}>Formato</legend>
+            <Radio.Group
+              onChange={(event) => setFormatoSeleccionado(event.target.value)}
+              value={formatoSeleccionado}
+            >
+              <Radio value="pdf">PDF</Radio>
+              <Radio value="excel">Excel</Radio>
+            </Radio.Group>
+          </fieldset>
+          <Button onClick={manejarReporte} loading={exporting}>
+            Reportar
+          </Button>
+        </div>
       </div>
       <Spin spinning={loading}>
         <Table
