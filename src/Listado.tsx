@@ -96,73 +96,226 @@ const columns: ColumnsType<Afiliado> = [
 const Listado: React.FC = () => {
   const [data, setData] = useState<Afiliado[]>([]);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string>('');
   const [filtroSeleccionado, setFiltroSeleccionado] = useState<string>('tipo');
   const [textoBusqueda, setTextoBusqueda] = useState('');
   const [textoFiltro, setTextoFiltro] = useState('');
+  const [formatoSeleccionado, setFormatoSeleccionado] = useState<'pdf' | 'excel'>('excel');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
 
+  const obtenerCampoFiltro = () =>
+    filtroSeleccionado === 'tipo'
+      ? 'tipoafiliacion'
+      : filtroSeleccionado === 'seccional'
+        ? 'seccional'
+        : 'municipio';
+
+  const construirParametros = (pagina: number, tamaño: number, incluirFoto: boolean) => {
+    const params = new URLSearchParams({
+      'pagination[page]': String(pagina),
+      'pagination[pageSize]': String(tamaño),
+    });
+    if (incluirFoto) {
+      params.set('populate', 'foto_frente');
+    }
+    if (textoFiltro.trim()) {
+      const filtroCampo = obtenerCampoFiltro();
+      params.set(`filters[${filtroCampo}][$containsi]`, textoFiltro.trim());
+    }
+    return params;
+  };
+
+  const fetchAfiliadosPage = async (pagina: number, tamaño: number, incluirFoto: boolean) => {
+    const token = import.meta.env.VITE_API_TOKEN;
+    if (!token) {
+      throw new Error('Token no configurado. Verifica el archivo .env y reinicia el servidor.');
+    }
+    const params = construirParametros(pagina, tamaño, incluirFoto);
+    const response = await fetch(`https://notasdeinteres.icu/api/afiliados?${params.toString()}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('Error response:', errorText);
+      throw new Error(`Error ${response.status}: Verifica que el token sea correcto`);
+    }
+
+    const result: AfiliadosApiResponse = await response.json();
+
+    if (result.error) {
+      throw new Error(result.error.message || 'Error al cargar datos');
+    }
+
+    if (!result.data) {
+      throw new Error('No se encontraron datos');
+    }
+
+    return result;
+  };
+
+  const mapearAfiliados = (items: AfiliadoApiItem[]): Afiliado[] =>
+    items.map((item) => ({
+      key: String(item.documentId ?? item.id ?? ''),
+      nombre: item.nombre ?? '',
+      paterno: item.paterno ?? '',
+      materno: item.materno ?? '',
+      telefono: item.telefono ?? '',
+      tipoafiliacion: item.tipoafiliacion ?? '',
+      seccional: item.seccional ?? '',
+      municipio: item.municipio ?? '',
+      foto: item.foto_frente?.formats?.thumbnail?.url ?? '',
+    }));
+
+  const descargarBlob = (nombreArchivo: string, blob: Blob) => {
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = nombreArchivo;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const exportarExcel = (afiliados: Afiliado[]) => {
+    const encabezados = [
+      'Nombre',
+      'Apellido Paterno',
+      'Apellido Materno',
+      'Teléfono',
+      'Tipo afiliacion',
+      'Seccional',
+      'Municipio',
+    ];
+    const filas = afiliados.map((item) => [
+      item.nombre,
+      item.paterno,
+      item.materno,
+      item.telefono,
+      item.tipoafiliacion,
+      item.seccional,
+      item.municipio,
+    ]);
+    const escapar = (valor: string) => `"${String(valor).replace(/"/g, '""')}"`;
+    const csv = [encabezados, ...filas].map((fila) => fila.map(escapar).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    descargarBlob('afiliados.csv', blob);
+  };
+
+  const exportarPdf = (afiliados: Afiliado[]) => {
+    const htmlFilas = afiliados
+      .map(
+        (item) => `
+          <tr>
+            <td>${item.foto ? `<img src="https://notasdeinteres.icu${item.foto}" />` : ''}</td>
+            <td>${item.nombre}</td>
+            <td>${item.paterno}</td>
+            <td>${item.materno}</td>
+            <td>${item.telefono}</td>
+            <td>${item.tipoafiliacion}</td>
+            <td>${item.seccional}</td>
+            <td>${item.municipio}</td>
+          </tr>
+        `
+      )
+      .join('');
+
+    const contenido = `
+      <html>
+        <head>
+          <title>Listado de Afiliados</title>
+          <style>
+            body { font-family: Arial, sans-serif; margin: 24px; }
+            h1 { font-size: 18px; margin-bottom: 12px; }
+            table { width: 100%; border-collapse: collapse; font-size: 12px; }
+            th, td { border: 1px solid #d9d9d9; padding: 6px; text-align: left; vertical-align: top; }
+            th { background: #f5f5f5; }
+            img { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; }
+          </style>
+        </head>
+        <body>
+          <h1>Listado de Afiliados</h1>
+          <table>
+            <thead>
+              <tr>
+                <th>Foto</th>
+                <th>Nombre</th>
+                <th>Apellido Paterno</th>
+                <th>Apellido Materno</th>
+                <th>Teléfono</th>
+                <th>Tipo afiliacion</th>
+                <th>Seccional</th>
+                <th>Municipio</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${htmlFilas}
+            </tbody>
+          </table>
+        </body>
+      </html>
+    `;
+
+    const ventana = window.open('', '_blank');
+    if (!ventana) {
+      throw new Error('No se pudo abrir la ventana de impresión. Revisa el bloqueador de popups.');
+    }
+    ventana.document.write(contenido);
+    ventana.document.close();
+    ventana.focus();
+    ventana.onload = () => {
+      ventana.print();
+    };
+  };
+
+  const manejarReporte = async () => {
+    try {
+      setExporting(true);
+      const incluirFoto = formatoSeleccionado === 'pdf';
+      const pageSizeExport = 100;
+      let paginaActual = 1;
+      let totalEsperado: number | undefined;
+      const acumulado: Afiliado[] = [];
+
+      while (true) {
+        const result = await fetchAfiliadosPage(paginaActual, pageSizeExport, incluirFoto);
+        const items = mapearAfiliados(result.data ?? []);
+        acumulado.push(...items);
+        const totalApi = result.meta?.pagination?.total;
+        if (totalEsperado === undefined) {
+          totalEsperado = totalApi;
+        }
+        if (!totalApi || acumulado.length >= totalApi || items.length < pageSizeExport) {
+          break;
+        }
+        paginaActual += 1;
+      }
+
+      if (formatoSeleccionado === 'excel') {
+        exportarExcel(acumulado);
+      } else {
+        exportarPdf(acumulado);
+      }
+    } catch (error) {
+      console.error('Error al exportar:', error);
+      setError(error instanceof Error ? error.message : 'Error desconocido');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   useEffect(() => {
     const fetchAfiliados = async () => {
       try {
-        const token = import.meta.env.VITE_API_TOKEN;
-        
-        if (!token) {
-          throw new Error('Token no configurado. Verifica el archivo .env y reinicia el servidor.');
-        }
-        
-        console.log('Token cargado:', token ? `${token.substring(0, 10)}...` : 'NO ENCONTRADO');
-        
-        const filtroCampo =
-          filtroSeleccionado === 'tipo'
-            ? 'tipoafiliacion'
-            : filtroSeleccionado === 'seccional'
-              ? 'seccional'
-              : 'municipio';
-        const params = new URLSearchParams({
-          'populate': 'foto_frente',
-          'pagination[page]': String(page),
-          'pagination[pageSize]': String(pageSize),
-        });
-        if (textoFiltro.trim()) {
-          params.set(`filters[${filtroCampo}][$containsi]`, textoFiltro.trim());
-        }
-        const response = await fetch(`https://notasdeinteres.icu/api/afiliados?${params.toString()}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        });
-        
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error('Error response:', errorText);
-          throw new Error(`Error ${response.status}: Verifica que el token sea correcto`);
-        }
-        
-        const result: AfiliadosApiResponse = await response.json();
-        
-        if (result.error) {
-          throw new Error(result.error.message || 'Error al cargar datos');
-        }
-        
-        if (!result.data) {
-          throw new Error('No se encontraron datos');
-        }
-        
-        const afiliados: Afiliado[] = result.data.map((item) => ({
-          key: String(item.documentId ?? item.id ?? ''),
-          nombre: item.nombre ?? '',
-          paterno: item.paterno ?? '',
-          materno: item.materno ?? '',
-          telefono: item.telefono ?? '',
-          tipoafiliacion: item.tipoafiliacion ?? '',
-          seccional: item.seccional ?? '',
-          municipio: item.municipio ?? '',
-          foto: item.foto_frente?.formats?.thumbnail?.url ?? '',
-        }));
+        const result = await fetchAfiliadosPage(page, pageSize, true);
+        const afiliados = mapearAfiliados(result.data ?? []);
 
         setData(afiliados);
         setTotal(result.meta?.pagination?.total ?? 0);
@@ -230,12 +383,17 @@ const Listado: React.FC = () => {
         </Button>
         <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px' }}>
           <legend style={{ padding: '0 6px' }}>Formato</legend>
-          <Radio.Group>
+          <Radio.Group
+            onChange={(event) => setFormatoSeleccionado(event.target.value)}
+            value={formatoSeleccionado}
+          >
             <Radio value="pdf">PDF</Radio>
             <Radio value="excel">Excel</Radio>
           </Radio.Group>
         </fieldset>
-        <Button>Reportar</Button>
+        <Button onClick={manejarReporte} loading={exporting}>
+          Reportar
+        </Button>
       </div>
       <Spin spinning={loading}>
         <Table
