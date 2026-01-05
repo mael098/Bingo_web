@@ -8,6 +8,9 @@ type Afiliado = {
   paterno: string;
   materno: string;
   telefono: string;
+  tipoafiliacion: string;
+  seccional: string;
+  municipio: string;
   foto: string;
 };
 
@@ -39,6 +42,21 @@ const columns: ColumnsType<Afiliado> = [
     title: 'Teléfono',
     dataIndex: 'telefono',
     key: 'telefono',
+  },
+  {
+    title: 'Tipo afiliacion',
+    dataIndex: 'tipoafiliacion',
+    key: 'tipoafiliacion',
+  },
+  {
+    title: 'Seccional',
+    dataIndex: 'seccional',
+    key: 'seccional',
+  },
+  {
+    title: 'Municipio',
+    dataIndex: 'municipio',
+    key: 'municipio',
   },
 ];
 
@@ -87,6 +105,9 @@ const Listado: React.FC = () => {
           paterno: item.paterno || '',
           materno: item.materno || '',
           telefono: item.telefono || '',
+          tipoafiliacion: item.tipoafiliacion || '',
+          seccional: item.seccional || '',
+          municipio: item.municipio || '',
           foto: item.foto_frente?.formats?.thumbnail?.url || '',
         }));
         
