@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { IdcardOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
-import { Layout, Menu, theme } from 'antd';
+import { Layout, Menu, theme, Button } from 'antd';
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 const { Header, Content, Sider } = Layout;
@@ -47,31 +47,47 @@ const App: React.FC = () => {
           alignItems: 'center',
           padding: 0,
           background: 'linear-gradient(90deg, #ffb347 0%, #ff7a18 100%)',
+          justifyContent: 'space-between',
         }}
       >
-        <button
-          type="button"
-          onClick={() => setCollapsed((prev) => !prev)}
-          aria-label={collapsed ? 'Abrir menu' : 'Cerrar menu'}
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => !prev)}
+            aria-label={collapsed ? 'Abrir menu' : 'Cerrar menu'}
+            style={{
+              width: 40,
+              height: 40,
+              border: 'none',
+              background: 'transparent',
+              cursor: 'pointer',
+              color: '#fff',
+              fontSize: 18,
+              marginRight: 8,
+              padding: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              lineHeight: 1,
+            }}
+          >
+            <MenuOutlined />
+          </button>
+          <div className="demo-logo" />
+        </div>
+        <Button
+          type="text"
+          onClick={() => {
+            // Implement actual logout logic here, e.g., clearing tokens
+            navigate('/login');
+          }}
           style={{
-            width: 40,
-            height: 40,
-            border: 'none',
-            background: 'transparent',
-            cursor: 'pointer',
             color: '#fff',
-            fontSize: 18,
-            marginRight: 8,
-            padding: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            lineHeight: 1,
+            marginRight: '16px',
           }}
         >
-          <MenuOutlined />
-        </button>
-        <div className="demo-logo" />
+          Salir
+        </Button>
         
       </Header>
       <div style={{ padding: 0 }}>
