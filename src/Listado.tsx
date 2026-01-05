@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Table, Typography, Avatar, Spin, Alert } from 'antd';
+import { Table, Typography, Avatar, Spin, Alert, Radio, Button, Input } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 
 type Afiliado = {
@@ -12,6 +12,32 @@ type Afiliado = {
   seccional: string;
   municipio: string;
   foto: string;
+};
+
+type AfiliadoApiItem = {
+  documentId?: string;
+  id?: string | number;
+  nombre?: string;
+  paterno?: string;
+  materno?: string;
+  telefono?: string;
+  tipoafiliacion?: string;
+  seccional?: string;
+  municipio?: string;
+  foto_frente?: {
+    formats?: {
+      thumbnail?: {
+        url?: string;
+      };
+    };
+  };
+};
+
+type AfiliadosApiResponse = {
+  data?: AfiliadoApiItem[];
+  error?: {
+    message?: string;
+  };
 };
 
 const columns: ColumnsType<Afiliado> = [
@@ -64,6 +90,7 @@ const Listado: React.FC = () => {
   const [data, setData] = useState<Afiliado[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>('');
+  const [filtroSeleccionado, setFiltroSeleccionado] = useState<string>('tipo');
 
   useEffect(() => {
     const fetchAfiliados = async () => {
@@ -89,7 +116,7 @@ const Listado: React.FC = () => {
           throw new Error(`Error ${response.status}: Verifica que el token sea correcto`);
         }
         
-        const result = await response.json();
+        const result: AfiliadosApiResponse = await response.json();
         
         if (result.error) {
           throw new Error(result.error.message || 'Error al cargar datos');
@@ -99,16 +126,16 @@ const Listado: React.FC = () => {
           throw new Error('No se encontraron datos');
         }
         
-        const afiliados: Afiliado[] = result.data.map((item: any) => ({
-          key: item.documentId || item.id,
-          nombre: item.nombre || '',
-          paterno: item.paterno || '',
-          materno: item.materno || '',
-          telefono: item.telefono || '',
-          tipoafiliacion: item.tipoafiliacion || '',
-          seccional: item.seccional || '',
-          municipio: item.municipio || '',
-          foto: item.foto_frente?.formats?.thumbnail?.url || '',
+        const afiliados: Afiliado[] = result.data.map((item) => ({
+          key: String(item.documentId ?? item.id ?? ''),
+          nombre: item.nombre ?? '',
+          paterno: item.paterno ?? '',
+          materno: item.materno ?? '',
+          telefono: item.telefono ?? '',
+          tipoafiliacion: item.tipoafiliacion ?? '',
+          seccional: item.seccional ?? '',
+          municipio: item.municipio ?? '',
+          foto: item.foto_frente?.formats?.thumbnail?.url ?? '',
         }));
         
         setData(afiliados);
@@ -141,6 +168,29 @@ const Listado: React.FC = () => {
           style={{ marginTop: 16 }}
         />
       )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}>
+        <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px' }}>
+          <legend style={{ padding: '0 6px' }}>Filtro</legend>
+          <Radio.Group
+            onChange={(event) => setFiltroSeleccionado(event.target.value)}
+            value={filtroSeleccionado}
+          >
+            <Radio value="tipo">Tipo</Radio>
+            <Radio value="seccional">Seccional</Radio>
+            <Radio value="municipio">Municipio</Radio>
+          </Radio.Group>
+        </fieldset>
+        <Input placeholder="Buscar..." style={{ width: 220 }} />
+        <Button>Filtrar</Button>
+        <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px' }}>
+          <legend style={{ padding: '0 6px' }}>Formato</legend>
+          <Radio.Group>
+            <Radio value="pdf">PDF</Radio>
+            <Radio value="excel">Excel</Radio>
+          </Radio.Group>
+        </fieldset>
+        <Button>Reportar</Button>
+      </div>
       <Spin spinning={loading}>
         <Table
           columns={columns}
