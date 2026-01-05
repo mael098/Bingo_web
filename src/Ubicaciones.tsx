@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Typography, Spin, Alert } from 'antd';
 import { GoogleMap, useJsApiLoader, MarkerF } from '@react-google-maps/api';
+import logoIcon from './assets/logo.png';
 
 type Ubicacion = {
   latitud: number;
@@ -18,7 +19,7 @@ const MapContainer: React.FC<{ ubicaciones: Ubicacion[] }> = ({ ubicaciones }) =
     : { lat: 19.432608, lng: -99.133209 }; // Mexico City as default
 
   const mapContainerStyle = {
-    height: '400px',
+    height: '600px',
     width: '100%'
   };
 
@@ -36,6 +37,15 @@ const MapContainer: React.FC<{ ubicaciones: Ubicacion[] }> = ({ ubicaciones }) =
         <MarkerF
           key={index}
           position={{ lat: loc.latitud, lng: loc.longitud }}
+          icon={
+            window.google?.maps
+              ? {
+                  url: logoIcon,
+                  scaledSize: new window.google.maps.Size(40, 40),
+                  anchor: new window.google.maps.Point(20, 20),
+                }
+              : undefined
+          }
         />
       ))}
     </GoogleMap>
