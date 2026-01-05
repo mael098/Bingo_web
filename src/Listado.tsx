@@ -98,6 +98,8 @@ const Listado: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>('');
   const [filtroSeleccionado, setFiltroSeleccionado] = useState<string>('tipo');
+  const [textoBusqueda, setTextoBusqueda] = useState('');
+  const [textoFiltro, setTextoFiltro] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
@@ -113,11 +115,20 @@ const Listado: React.FC = () => {
         
         console.log('Token cargado:', token ? `${token.substring(0, 10)}...` : 'NO ENCONTRADO');
         
+        const filtroCampo =
+          filtroSeleccionado === 'tipo'
+            ? 'tipoafiliacion'
+            : filtroSeleccionado === 'seccional'
+              ? 'seccional'
+              : 'municipio';
         const params = new URLSearchParams({
           'populate': 'foto_frente',
           'pagination[page]': String(page),
           'pagination[pageSize]': String(pageSize),
         });
+        if (textoFiltro.trim()) {
+          params.set(`filters[${filtroCampo}][$containsi]`, textoFiltro.trim());
+        }
         const response = await fetch(`https://notasdeinteres.icu/api/afiliados?${params.toString()}`, {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -165,7 +176,7 @@ const Listado: React.FC = () => {
     };
 
     fetchAfiliados();
-  }, [page, pageSize]);
+  }, [page, pageSize, filtroSeleccionado, textoFiltro]);
 
   return (
     <section>
@@ -188,7 +199,10 @@ const Listado: React.FC = () => {
         <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px' }}>
           <legend style={{ padding: '0 6px' }}>Filtro</legend>
           <Radio.Group
-            onChange={(event) => setFiltroSeleccionado(event.target.value)}
+            onChange={(event) => {
+              setFiltroSeleccionado(event.target.value);
+              setPage(1);
+            }}
             value={filtroSeleccionado}
           >
             <Radio value="tipo">Tipo</Radio>
@@ -196,8 +210,24 @@ const Listado: React.FC = () => {
             <Radio value="municipio">Municipio</Radio>
           </Radio.Group>
         </fieldset>
-        <Input placeholder="Buscar..." style={{ width: 220 }} />
-        <Button>Filtrar</Button>
+        <Input
+          placeholder="Buscar..."
+          style={{ width: 220 }}
+          value={textoBusqueda}
+          onChange={(event) => setTextoBusqueda(event.target.value)}
+          onPressEnter={() => {
+            setTextoFiltro(textoBusqueda);
+            setPage(1);
+          }}
+        />
+        <Button
+          onClick={() => {
+            setTextoFiltro(textoBusqueda);
+            setPage(1);
+          }}
+        >
+          Filtrar
+        </Button>
         <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px' }}>
           <legend style={{ padding: '0 6px' }}>Formato</legend>
           <Radio.Group>
