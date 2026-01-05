@@ -38,6 +38,13 @@ type AfiliadosApiResponse = {
   error?: {
     message?: string;
   };
+  meta?: {
+    pagination?: {
+      total?: number;
+      page?: number;
+      pageSize?: number;
+    };
+  };
 };
 
 const columns: ColumnsType<Afiliado> = [
@@ -91,6 +98,9 @@ const Listado: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>('');
   const [filtroSeleccionado, setFiltroSeleccionado] = useState<string>('tipo');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
 
   useEffect(() => {
     const fetchAfiliados = async () => {
@@ -103,7 +113,12 @@ const Listado: React.FC = () => {
         
         console.log('Token cargado:', token ? `${token.substring(0, 10)}...` : 'NO ENCONTRADO');
         
-        const response = await fetch('https://notasdeinteres.icu/api/afiliados?populate=foto_frente', {
+        const params = new URLSearchParams({
+          'populate': 'foto_frente',
+          'pagination[page]': String(page),
+          'pagination[pageSize]': String(pageSize),
+        });
+        const response = await fetch(`https://notasdeinteres.icu/api/afiliados?${params.toString()}`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -137,8 +152,9 @@ const Listado: React.FC = () => {
           municipio: item.municipio ?? '',
           foto: item.foto_frente?.formats?.thumbnail?.url ?? '',
         }));
-        
+
         setData(afiliados);
+        setTotal(result.meta?.pagination?.total ?? 0);
         setError('');
       } catch (error) {
         console.error('Error al cargar afiliados:', error);
@@ -149,7 +165,7 @@ const Listado: React.FC = () => {
     };
 
     fetchAfiliados();
-  }, []);
+  }, [page, pageSize]);
 
   return (
     <section>
@@ -195,7 +211,17 @@ const Listado: React.FC = () => {
         <Table
           columns={columns}
           dataSource={data}
-          pagination={{ pageSize: 10 }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            locale: { items_per_page: '/ página' },
+            onChange: (nextPage, nextPageSize) => {
+              setPage(nextPage);
+              setPageSize(nextPageSize);
+            },
+          }}
           style={{ marginTop: 16 }}
         />
       </Spin>
