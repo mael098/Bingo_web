@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Table, Typography, Avatar, Spin, Alert, Radio, Button, Input } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import cabPdfUrl from './assets/cab.pdf';
 
 type Afiliado = {
@@ -201,6 +201,19 @@ const Listado: React.FC = () => {
         y: centerY - size / 2,
         width: size,
         height: size,
+      });
+      const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      const nombreCompleto = `${registro.nombre} ${registro.paterno} ${registro.materno}`.trim();
+      const fontSize = 14;
+      const pageWidth = pagina.getWidth();
+      const textWidth = font.widthOfTextAtSize(nombreCompleto, fontSize);
+      const textX = (pageWidth - textWidth) / 2;
+      pagina.drawText(nombreCompleto, {
+        x: textX,
+        y: 130,
+        size: fontSize,
+        font,
+        color: rgb(58 / 255, 62 / 255, 114 / 255),
       });
       const outputBytes = await pdfDoc.save();
       descargarBlob(`credencial-${registro.id || 'afiliado'}.pdf`, new Blob([outputBytes], { type: 'application/pdf' }));
