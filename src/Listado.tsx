@@ -15,6 +15,7 @@ type Afiliado = {
   seccional: string;
   municipio: string;
   foto: string;
+  firma: string;
 };
 
 type AfiliadoApiItem = {
@@ -28,6 +29,13 @@ type AfiliadoApiItem = {
   seccional?: string;
   municipio?: string;
   foto_frente?: {
+    formats?: {
+      thumbnail?: {
+        url?: string;
+      };
+    };
+  };
+  firma?: {
     formats?: {
       thumbnail?: {
         url?: string;
@@ -77,7 +85,8 @@ const Listado: React.FC = () => {
       'pagination[pageSize]': String(tamaño),
     });
     if (incluirFoto) {
-      params.set('populate', 'foto_frente');
+      params.set('populate[foto_frente]', 'true');
+      params.set('populate[firma]', 'true');
     }
     if (textoFiltro.trim()) {
       const filtroCampo = obtenerCampoFiltro();
@@ -130,6 +139,7 @@ const Listado: React.FC = () => {
       seccional: item.seccional ?? '',
       municipio: item.municipio ?? '',
       foto: item.foto_frente?.formats?.thumbnail?.url ?? '',
+      firma: item.firma?.formats?.thumbnail?.url ?? '',
     }));
 
   const descargarBlob = (nombreArchivo: string, blob: Blob) => {
@@ -333,6 +343,14 @@ const Listado: React.FC = () => {
       key: 'foto',
       render: (foto: string) => (
         <Avatar src={foto ? `https://notasdeinteres.icu${foto}` : undefined} size={48} />
+      ),
+    },
+    {
+      title: 'Firma',
+      dataIndex: 'firma',
+      key: 'firma',
+      render: (firma: string) => (
+        <Avatar src={firma ? `https://notasdeinteres.icu${firma}` : undefined} size={48} shape="square" />
       ),
     },
     {
