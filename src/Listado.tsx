@@ -229,6 +229,37 @@ const Listado: React.FC = () => {
         font,
         color: rgb(58 / 255, 62 / 255, 114 / 255),
       });
+
+      if (registro.firma) {
+        const paginas = pdfDoc.getPages();
+        if (paginas.length > 1) {
+          const segundaPagina = paginas[1];
+          const urlFirma = obtenerUrlFoto(registro.firma);
+          try {
+            const firmaBytesResponse = await fetch(urlFirma);
+            if (firmaBytesResponse.ok) {
+              const firmaBytes = await firmaBytesResponse.arrayBuffer();
+              const imagenFirma = await pdfDoc.embedPng(firmaBytes).catch(() => pdfDoc.embedJpg(firmaBytes).catch(() => null));
+
+              if (imagenFirma) {
+                const signatureWidth = 105;
+                const signatureHeight = 21;
+                segundaPagina.drawImage(imagenFirma, {
+                  x: 27,
+                  y: 149,
+                  width: signatureWidth,
+                  height: signatureHeight,
+                });
+              } else {
+                console.error("No se pudo incrustar la imagen de la firma.");
+              }
+            }
+          } catch (e) {
+            console.error("Error al incrustar la firma:", e);
+          }
+        }
+      }
+
       const outputBytes = await pdfDoc.save();
       descargarBlob(`credencial-${registro.id || 'afiliado'}.pdf`, new Blob([outputBytes], { type: 'application/pdf' }));
       setError('');
