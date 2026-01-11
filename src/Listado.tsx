@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Table, Typography, Avatar, Spin, Alert, Radio, Button, Input } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { PDFDocument } from 'pdf-lib';
+import cabPdfUrl from './assets/cab.pdf';
 
 type Afiliado = {
   key: string;
+  id: string;
   nombre: string;
   paterno: string;
   materno: string;
@@ -47,56 +50,11 @@ type AfiliadosApiResponse = {
   };
 };
 
-const columns: ColumnsType<Afiliado> = [
-  {
-    title: 'Foto',
-    dataIndex: 'foto',
-    key: 'foto',
-    render: (foto: string) => (
-      <Avatar src={foto ? `https://notasdeinteres.icu${foto}` : undefined} size={48} />
-    ),
-  },
-  {
-    title: 'Nombre',
-    dataIndex: 'nombre',
-    key: 'nombre',
-  },
-  {
-    title: 'Apellido Paterno',
-    dataIndex: 'paterno',
-    key: 'paterno',
-  },
-  {
-    title: 'Apellido Materno',
-    dataIndex: 'materno',
-    key: 'materno',
-  },
-  {
-    title: 'Teléfono',
-    dataIndex: 'telefono',
-    key: 'telefono',
-  },
-  {
-    title: 'Tipo afiliacion',
-    dataIndex: 'tipoafiliacion',
-    key: 'tipoafiliacion',
-  },
-  {
-    title: 'Seccional',
-    dataIndex: 'seccional',
-    key: 'seccional',
-  },
-  {
-    title: 'Municipio',
-    dataIndex: 'municipio',
-    key: 'municipio',
-  },
-];
-
 const Listado: React.FC = () => {
   const [data, setData] = useState<Afiliado[]>([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [generatingCredencialId, setGeneratingCredencialId] = useState<string | null>(null);
   const [error, setError] = useState<string>('');
   const [filtroSeleccionado, setFiltroSeleccionado] = useState<string>('tipo');
   const [textoBusqueda, setTextoBusqueda] = useState('');
@@ -163,6 +121,7 @@ const Listado: React.FC = () => {
   const mapearAfiliados = (items: AfiliadoApiItem[]): Afiliado[] =>
     items.map((item) => ({
       key: String(item.documentId ?? item.id ?? ''),
+      id: String(item.id ?? ''),
       nombre: item.nombre ?? '',
       paterno: item.paterno ?? '',
       materno: item.materno ?? '',
@@ -182,6 +141,76 @@ const Listado: React.FC = () => {
     link.click();
     link.remove();
     window.URL.revokeObjectURL(url);
+  };
+
+  const crearImagenCircular = async (imageUrl: string, size: number) => {
+    const response = await fetch(imageUrl);
+    if (!response.ok) {
+      throw new Error('No se pudo descargar la foto del afiliado.');
+    }
+    const blob = await response.blob();
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('No se pudo preparar el canvas para la credencial.');
+    }
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.drawImage(bitmap, 0, 0, size, size);
+    const pngBlob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((output) => {
+        if (output) {
+          resolve(output);
+        } else {
+          reject(new Error('No se pudo generar la imagen circular.'));
+        }
+      }, 'image/png');
+    });
+    return pngBlob.arrayBuffer();
+  };
+
+  const obtenerUrlFoto = (foto: string) =>
+    foto.startsWith('http') ? foto : `https://notasdeinteres.icu${foto}`;
+
+  const generarCredencial = async (registro: Afiliado) => {
+    if (!registro.foto) {
+      setError('El afiliado no tiene foto para generar la credencial.');
+      return;
+    }
+    try {
+      setGeneratingCredencialId(registro.id);
+      const pdfResponse = await fetch(cabPdfUrl);
+      if (!pdfResponse.ok) {
+        throw new Error('No se pudo cargar el formato de credencial.');
+      }
+      const pdfBytes = await pdfResponse.arrayBuffer();
+      const pdfDoc = await PDFDocument.load(pdfBytes);
+      const pagina = pdfDoc.getPages()[0];
+      const size = 56;
+      const centerX = 80;
+      const centerY = 174;
+      const imagenBytes = await crearImagenCircular(obtenerUrlFoto(registro.foto), size);
+      const imagen = await pdfDoc.embedPng(imagenBytes);
+      pagina.drawImage(imagen, {
+        x: centerX - size / 2,
+        y: centerY - size / 2,
+        width: size,
+        height: size,
+      });
+      const outputBytes = await pdfDoc.save();
+      descargarBlob(`credencial-${registro.id || 'afiliado'}.pdf`, new Blob([outputBytes], { type: 'application/pdf' }));
+      setError('');
+    } catch (error) {
+      console.error('Error al generar credencial:', error);
+      setError(error instanceof Error ? error.message : 'Error desconocido');
+    } finally {
+      setGeneratingCredencialId(null);
+    }
   };
 
   const exportarExcel = (afiliados: Afiliado[]) => {
@@ -274,6 +303,69 @@ const Listado: React.FC = () => {
       ventana.print();
     };
   };
+
+  const columns: ColumnsType<Afiliado> = [
+    {
+      title: 'ID',
+      dataIndex: 'id',
+      key: 'id',
+    },
+    {
+      title: 'Foto',
+      dataIndex: 'foto',
+      key: 'foto',
+      render: (foto: string) => (
+        <Avatar src={foto ? `https://notasdeinteres.icu${foto}` : undefined} size={48} />
+      ),
+    },
+    {
+      title: 'Nombre',
+      dataIndex: 'nombre',
+      key: 'nombre',
+    },
+    {
+      title: 'Apellido Paterno',
+      dataIndex: 'paterno',
+      key: 'paterno',
+    },
+    {
+      title: 'Apellido Materno',
+      dataIndex: 'materno',
+      key: 'materno',
+    },
+    {
+      title: 'Teléfono',
+      dataIndex: 'telefono',
+      key: 'telefono',
+    },
+    {
+      title: 'Tipo afiliacion',
+      dataIndex: 'tipoafiliacion',
+      key: 'tipoafiliacion',
+    },
+    {
+      title: 'Seccional',
+      dataIndex: 'seccional',
+      key: 'seccional',
+    },
+    {
+      title: 'Municipio',
+      dataIndex: 'municipio',
+      key: 'municipio',
+    },
+    {
+      title: 'Credencial',
+      key: 'credencial',
+      render: (_, record) => (
+        <Button
+          onClick={() => generarCredencial(record)}
+          loading={generatingCredencialId === record.id}
+        >
+          Credencial
+        </Button>
+      ),
+    },
+  ];
 
   const manejarReporte = async () => {
     try {
