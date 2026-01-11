@@ -204,9 +204,13 @@ const Listado: React.FC = () => {
       });
       const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
       const nombreCompleto = `${registro.nombre} ${registro.paterno} ${registro.materno}`.trim();
-      const fontSize = 14;
       const pageWidth = pagina.getWidth();
-      const textWidth = font.widthOfTextAtSize(nombreCompleto, fontSize);
+      let fontSize = 14;
+      let textWidth = font.widthOfTextAtSize(nombreCompleto, fontSize);
+      while (textWidth > pageWidth && fontSize > 1) {
+        fontSize -= 1;
+        textWidth = font.widthOfTextAtSize(nombreCompleto, fontSize);
+      }
       const textX = (pageWidth - textWidth) / 2;
       pagina.drawText(nombreCompleto, {
         x: textX,
