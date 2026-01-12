@@ -261,7 +261,7 @@ const Listado: React.FC = () => {
       }
 
       const outputBytes = await pdfDoc.save();
-      descargarBlob(`credencial-${registro.id || 'afiliado'}.pdf`, new Blob([outputBytes], { type: 'application/pdf' }));
+      descargarBlob(`credencial-${registro.id || 'afiliado'}.pdf`, new Blob([new Uint8Array(outputBytes)], { type: 'application/pdf' }));
       setError('');
     } catch (error) {
       console.error('Error al generar credencial:', error);
