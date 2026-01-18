@@ -78,7 +78,7 @@ const App: React.FC = () => {
         <Button
           type="text"
           onClick={() => {
-            // Implement actual logout logic here, e.g., clearing tokens
+            localStorage.removeItem("session");
             navigate('/login');
           }}
           style={{
