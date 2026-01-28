@@ -6,7 +6,7 @@ export default function Login() {
 
   const onFinish = async (values: { identifier?: string; password?: string }) => {
     try {
-      const response = await fetch("https://notasdeinteres.icu/api/auth/local", {
+      const response = await fetch("https://mcdnorte.mx/api/auth/local", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

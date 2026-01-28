@@ -101,7 +101,7 @@ const Listado: React.FC = () => {
       throw new Error('Token no configurado. Verifica el archivo .env y reinicia el servidor.');
     }
     const params = construirParametros(pagina, tamaño, incluirFoto);
-    const response = await fetch(`https://notasdeinteres.icu/api/afiliados?${params.toString()}`, {
+    const response = await fetch(`https://mcdnorte.mx/api/afiliads?${params.toString()}`, {
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
@@ -185,7 +185,7 @@ const Listado: React.FC = () => {
   };
 
   const obtenerUrlFoto = (foto: string) =>
-    foto.startsWith('http') ? foto : `https://notasdeinteres.icu${foto}`;
+    foto.startsWith('http') ? foto : `https://mcdnorte.mx${foto}`;
 
   const generarCredencial = async (registro: Afiliado) => {
     if (!registro.foto) {
@@ -301,7 +301,7 @@ const Listado: React.FC = () => {
       .map(
         (item) => `
           <tr>
-            <td>${item.foto ? `<img src="https://notasdeinteres.icu${item.foto}" />` : ''}</td>
+            <td>${item.foto ? `<img src="https://mcdnorte.mx${item.foto}" />` : ''}</td>
             <td>${item.nombre}</td>
             <td>${item.paterno}</td>
             <td>${item.materno}</td>
@@ -373,7 +373,7 @@ const Listado: React.FC = () => {
       dataIndex: 'foto',
       key: 'foto',
       render: (foto: string) => (
-        <Avatar src={foto ? `https://notasdeinteres.icu${foto}` : undefined} size={48} />
+        <Avatar src={foto ? `https://mcdnorte.mx${foto}` : undefined} size={48} />
       ),
     },
     {
@@ -381,7 +381,7 @@ const Listado: React.FC = () => {
       dataIndex: 'firma',
       key: 'firma',
       render: (firma: string) => (
-        <Avatar src={firma ? `https://notasdeinteres.icu${firma}` : undefined} size={48} shape="square" />
+        <Avatar src={firma ? `https://mcdnorte.mx${firma}` : undefined} size={48} shape="square" />
       ),
     },
     {

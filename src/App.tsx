@@ -1,34 +1,22 @@
 import React, { useState } from 'react';
-import { IdcardOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons';
+import { MenuOutlined, UserOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { Layout, Menu, theme, Button } from 'antd';
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 const { Header, Content, Sider } = Layout;
 
-const items2: MenuProps['items'] = [UserOutlined, IdcardOutlined].map((icon, index) => {
-    const key = String(index + 1);
-
-    const isUsers = key === '1';
-    const label = isUsers ? 'Usuarios' : 'Credenciales';
-    const children = isUsers
-      ? [
-          { key: '/listado', label: 'Listado' },
-          { key: '/ubicaciones', label: 'Ubicaciones' },
-        ]
-      : [
-          { key: 'option5', label: 'option5' },
-          { key: 'option6', label: 'option6' },
-        ];
-
-    return {
-      key: `sub${key}`,
-      icon: React.createElement(icon),
-      label,
-      children,
-    };
+const items2: MenuProps['items'] = [
+  {
+    key: 'sub1',
+    icon: React.createElement(UserOutlined),
+    label: 'Usuarios',
+    children: [
+      { key: '/listado', label: 'Listado' },
+      { key: '/ubicaciones', label: 'Ubicaciones' },
+    ],
   },
-);
+];
 
 const App: React.FC = () => {
   const {
