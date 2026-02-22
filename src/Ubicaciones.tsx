@@ -64,14 +64,21 @@ const Ubicaciones: React.FC = () => {
   const [locations, setLocations] = useState<Ubicacion[]>([]);
 
   useEffect(() => {
-    const fetchLocations = async () => {
-      try {
-        const token = import.meta.env.VITE_API_TOKEN;
-        if (!token) {
-          throw new Error('Token no configurado. Verifica el archivo .env y reinicia el servidor.');
-        }
+    const fetchAllAfiliads = async () => {
+      const token = import.meta.env.VITE_API_TOKEN;
+      if (!token) {
+        throw new Error('Token no configurado. Verifica el archivo .env y reinicia el servidor.');
+      }
 
-        const response = await fetch('https://mcdnorte.mx/api/afiliads?pagination[pageSize]=100', {
+      const baseUrl = 'https://mcdnorte.mx/api/afiliads';
+      const pageSize = 100;
+      let page = 1;
+      let all: ApiItem[] = [];
+      let pageCount = 1;
+
+      do {
+        const url = `${baseUrl}?pagination[page]=${page}&pagination[pageSize]=${pageSize}`;
+        const response = await fetch(url, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -79,18 +86,27 @@ const Ubicaciones: React.FC = () => {
         });
 
         if (!response.ok) {
-          throw new Error(`Error ${response.status}: Verifica que el token sea correcto`);
+          throw new Error(`Error ${response.status} en página ${page}: Verifica que el token sea correcto`);
         }
 
         const result = await response.json();
         if (result.error) {
           throw new Error(result.error.message || 'Error al cargar datos');
         }
-        if (!result.data) {
-          throw new Error('No se encontraron datos');
-        }
 
-        const ubicaciones: Ubicacion[] = result.data
+        all = all.concat(result.data || []);
+        pageCount = result.meta?.pagination?.pageCount ?? page;
+        page += 1;
+      } while (page <= pageCount);
+
+      return all;
+    };
+
+    const fetchLocations = async () => {
+      try {
+        const allData = await fetchAllAfiliads();
+        
+        const ubicaciones: Ubicacion[] = allData
           .map((item: ApiItem) => ({ latitud: parseFloat(item.latitud), longitud: parseFloat(item.longitud) }))
           .filter((u: Ubicacion) => u && !isNaN(u.latitud) && !isNaN(u.longitud));
         
