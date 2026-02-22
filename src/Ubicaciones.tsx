@@ -8,6 +8,11 @@ type Ubicacion = {
   longitud: number;
 };
 
+type ApiItem = {
+  latitud: string;
+  longitud: string;
+};
+
 const MapContainer: React.FC<{ ubicaciones: Ubicacion[] }> = ({ ubicaciones }) => {
   const { isLoaded, loadError } = useJsApiLoader({
     id: 'google-map-script',
@@ -86,7 +91,7 @@ const Ubicaciones: React.FC = () => {
         }
 
         const ubicaciones: Ubicacion[] = result.data
-          .map((item: any) => ({ latitud: parseFloat(item.latitud), longitud: parseFloat(item.longitud) }))
+          .map((item: ApiItem) => ({ latitud: parseFloat(item.latitud), longitud: parseFloat(item.longitud) }))
           .filter((u: Ubicacion) => u && !isNaN(u.latitud) && !isNaN(u.longitud));
         
         setLocations(ubicaciones);
