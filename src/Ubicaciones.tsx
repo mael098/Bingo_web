@@ -66,7 +66,7 @@ const Ubicaciones: React.FC = () => {
           throw new Error('Token no configurado. Verifica el archivo .env y reinicia el servidor.');
         }
 
-        const response = await fetch('https://mcdnorte.mx/api/afiliads', {
+        const response = await fetch('https://mcdnorte.mx/api/afiliads?pagination[pageSize]=100', {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',

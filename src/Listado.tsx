@@ -3,6 +3,7 @@ import { Table, Typography, Avatar, Spin, Alert, Radio, Button, Input } from 'an
 import type { ColumnsType } from 'antd/es/table';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import cabPdfUrl from './assets/cab.pdf';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList } from 'recharts';
 
 type Afiliado = {
   key: string;
@@ -58,6 +59,11 @@ type AfiliadosApiResponse = {
   };
 };
 
+type ChartData = {
+  seccional: string;
+  cantidad: number;
+};
+
 const Listado: React.FC = () => {
   const [data, setData] = useState<Afiliado[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,6 +77,7 @@ const Listado: React.FC = () => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
+  const [chartData, setChartData] = useState<ChartData[]>([]);
 
   const obtenerCampoFiltro = () =>
     filtroSeleccionado === 'tipo'
@@ -141,6 +148,19 @@ const Listado: React.FC = () => {
       foto: item.foto_frente?.formats?.thumbnail?.url ?? '',
       firma: item.firma?.formats?.thumbnail?.url ?? '',
     }));
+
+  const procesarDatosParaGrafica = (afiliados: Afiliado[]): ChartData[] => {
+    const conteo = afiliados.reduce((acc, afiliado) => {
+      const seccional = afiliado.seccional || 'Sin seccional';
+      acc[seccional] = (acc[seccional] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    return Object.entries(conteo).map(([seccional, cantidad]) => ({
+      seccional,
+      cantidad,
+    }));
+  };
 
   const descargarBlob = (nombreArchivo: string, blob: Blob) => {
     const url = window.URL.createObjectURL(blob);
@@ -472,6 +492,7 @@ const Listado: React.FC = () => {
   useEffect(() => {
     const fetchAfiliados = async () => {
       try {
+        setLoading(true);
         const result = await fetchAfiliadosPage(page, pageSize, true);
         const afiliados = mapearAfiliados(result.data ?? []);
 
@@ -489,6 +510,23 @@ const Listado: React.FC = () => {
     fetchAfiliados();
   }, [page, pageSize, filtroSeleccionado, textoFiltro]);
 
+  useEffect(() => {
+    const fetchChartData = async () => {
+      try {
+        const result = await fetchAfiliadosPage(1, 1000, false); 
+        const allAfiliados = mapearAfiliados(result.data ?? []);
+        setChartData(procesarDatosParaGrafica(allAfiliados));
+      } catch (error) {
+        console.error('Error al cargar datos para la gráfica:', error);
+      }
+    };
+
+    fetchChartData();
+    const intervalId = setInterval(fetchChartData, 5000);
+
+    return () => clearInterval(intervalId);
+  }, []);
+
   return (
     <section>
       <Typography.Title level={3} style={{ margin: 0 }}>
@@ -497,6 +535,29 @@ const Listado: React.FC = () => {
       <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
         Consulta rápida de afiliados registrados.
       </Typography.Paragraph>
+
+      <div style={{ marginTop: 24, marginBottom: 24 }}>
+        <Typography.Title level={4}>Afiliados por Seccional</Typography.Title>
+        <ResponsiveContainer width="100%" height={300}>
+          <BarChart data={chartData}>
+            <defs>
+              <linearGradient id="colorOrangeGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#ffbe7b" stopOpacity={0.8}/>
+                <stop offset="95%" stopColor="#ff7e00" stopOpacity={0.8}/>
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis dataKey="seccional" />
+            <YAxis />
+            <Tooltip />
+            <Legend />
+            <Bar dataKey="cantidad" fill="url(#colorOrangeGradient)" name="Cantidad de Afiliados">
+              <LabelList dataKey="cantidad" position="top" />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
       {error && (
         <Alert
           message="Error"
