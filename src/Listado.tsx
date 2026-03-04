@@ -20,6 +20,7 @@ type Afiliado = {
 };
 
 type AfiliadoApiItem = {
+  [key: string]: unknown;
   documentId?: string;
   id?: string | number;
   nombre?: string;
@@ -60,7 +61,7 @@ type AfiliadosApiResponse = {
 };
 
 type ChartData = {
-  seccional: string;
+  municipio: string;
   cantidad: number;
 };
 
@@ -86,12 +87,19 @@ const Listado: React.FC = () => {
         ? 'seccional'
         : 'municipio';
 
-  const construirParametros = (pagina: number, tamaño: number, incluirFoto: boolean) => {
+  const construirParametros = (
+    pagina: number,
+    tamaño: number,
+    opciones?: { incluirFoto?: boolean; incluirTodo?: boolean }
+  ) => {
+    const { incluirFoto = false, incluirTodo = false } = opciones ?? {};
     const params = new URLSearchParams({
       'pagination[page]': String(pagina),
       'pagination[pageSize]': String(tamaño),
     });
-    if (incluirFoto) {
+    if (incluirTodo) {
+      params.set('populate', '*');
+    } else if (incluirFoto) {
       params.set('populate[foto_frente]', 'true');
       params.set('populate[firma]', 'true');
     }
@@ -102,12 +110,16 @@ const Listado: React.FC = () => {
     return params;
   };
 
-  const fetchAfiliadosPage = async (pagina: number, tamaño: number, incluirFoto: boolean) => {
+  const fetchAfiliadosPage = async (
+    pagina: number,
+    tamaño: number,
+    opciones?: { incluirFoto?: boolean; incluirTodo?: boolean }
+  ) => {
     const token = import.meta.env.VITE_API_TOKEN;
     if (!token) {
       throw new Error('Token no configurado. Verifica el archivo .env y reinicia el servidor.');
     }
-    const params = construirParametros(pagina, tamaño, incluirFoto);
+    const params = construirParametros(pagina, tamaño, opciones);
     const response = await fetch(`https://mcdnorte.mx/api/afiliads?${params.toString()}`, {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -151,13 +163,13 @@ const Listado: React.FC = () => {
 
   const procesarDatosParaGrafica = (afiliados: Afiliado[]): ChartData[] => {
     const conteo = afiliados.reduce((acc, afiliado) => {
-      const seccional = afiliado.seccional || 'Sin seccional';
-      acc[seccional] = (acc[seccional] || 0) + 1;
+      const municipio = afiliado.municipio || 'Sin municipio';
+      acc[municipio] = (acc[municipio] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
 
-    return Object.entries(conteo).map(([seccional, cantidad]) => ({
-      seccional,
+    return Object.entries(conteo).map(([municipio, cantidad]) => ({
+      municipio,
       cantidad,
     }));
   };
@@ -291,25 +303,49 @@ const Listado: React.FC = () => {
     }
   };
 
-  const exportarExcel = (afiliados: Afiliado[]) => {
+  const aplanarRegistro = (valor: unknown, prefijo = ''): Record<string, string> => {
+    if (valor === null || valor === undefined) {
+      return prefijo ? { [prefijo]: '' } : {};
+    }
+    if (Array.isArray(valor)) {
+      return prefijo ? { [prefijo]: JSON.stringify(valor) } : {};
+    }
+    if (typeof valor !== 'object') {
+      return prefijo ? { [prefijo]: String(valor) } : {};
+    }
+
+    const objeto = valor as Record<string, unknown>;
+    const salida: Record<string, string> = {};
+
+    Object.entries(objeto).forEach(([clave, contenido]) => {
+      const ruta = prefijo ? `${prefijo}.${clave}` : clave;
+      if (contenido === null || contenido === undefined) {
+        salida[ruta] = '';
+      } else if (Array.isArray(contenido)) {
+        salida[ruta] = JSON.stringify(contenido);
+      } else if (typeof contenido === 'object') {
+        Object.assign(salida, aplanarRegistro(contenido, ruta));
+      } else {
+        salida[ruta] = String(contenido);
+      }
+    });
+
+    return salida;
+  };
+
+  const exportarExcel = (afiliados: AfiliadoApiItem[]) => {
+    const filasAplanadas = afiliados.map((item) => aplanarRegistro(item));
+    const columnasSet = new Set<string>();
+    filasAplanadas.forEach((fila) => {
+      Object.keys(fila).forEach((columna) => columnasSet.add(columna));
+    });
+    const columnas = Array.from(columnasSet);
+    const columnasPrioritarias = ['id', 'documentId'];
     const encabezados = [
-      'Nombre',
-      'Apellido Paterno',
-      'Apellido Materno',
-      'Teléfono',
-      'Tipo afiliacion',
-      'Seccional',
-      'Municipio',
+      ...columnasPrioritarias.filter((columna) => columnas.includes(columna)),
+      ...columnas.filter((columna) => !columnasPrioritarias.includes(columna)).sort(),
     ];
-    const filas = afiliados.map((item) => [
-      item.nombre,
-      item.paterno,
-      item.materno,
-      item.telefono,
-      item.tipoafiliacion,
-      item.seccional,
-      item.municipio,
-    ]);
+    const filas = filasAplanadas.map((fila) => encabezados.map((encabezado) => fila[encabezado] ?? ''));
     const escapar = (valor: string) => `"${String(valor).replace(/"/g, '""')}"`;
     const csv = [encabezados, ...filas].map((fila) => fila.map(escapar).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -457,27 +493,37 @@ const Listado: React.FC = () => {
     try {
       setExporting(true);
       const incluirFoto = formatoSeleccionado === 'pdf';
+      const incluirTodo = formatoSeleccionado === 'excel';
       const pageSizeExport = 100;
       let paginaActual = 1;
       let totalEsperado: number | undefined;
       const acumulado: Afiliado[] = [];
+      const acumuladoPorId = new Map<string, AfiliadoApiItem>();
 
       while (true) {
-        const result = await fetchAfiliadosPage(paginaActual, pageSizeExport, incluirFoto);
-        const items = mapearAfiliados(result.data ?? []);
-        acumulado.push(...items);
+        const result = await fetchAfiliadosPage(paginaActual, pageSizeExport, { incluirFoto, incluirTodo });
+        const itemsCrudos = result.data ?? [];
+        if (formatoSeleccionado === 'excel') {
+          itemsCrudos.forEach((item, index) => {
+            const llave = String(item.id ?? item.documentId ?? `${paginaActual}-${index}`);
+            const previo = acumuladoPorId.get(llave) ?? {};
+            acumuladoPorId.set(llave, { ...previo, ...item });
+          });
+        } else {
+          acumulado.push(...mapearAfiliados(itemsCrudos));
+        }
         const totalApi = result.meta?.pagination?.total;
         if (totalEsperado === undefined) {
           totalEsperado = totalApi;
         }
-        if (!totalApi || acumulado.length >= totalApi || items.length < pageSizeExport) {
+        if (!totalApi || paginaActual * pageSizeExport >= totalApi || itemsCrudos.length < pageSizeExport) {
           break;
         }
         paginaActual += 1;
       }
 
       if (formatoSeleccionado === 'excel') {
-        exportarExcel(acumulado);
+        exportarExcel(Array.from(acumuladoPorId.values()));
       } else {
         exportarPdf(acumulado);
       }
@@ -493,7 +539,7 @@ const Listado: React.FC = () => {
     const fetchAfiliados = async () => {
       try {
         setLoading(true);
-        const result = await fetchAfiliadosPage(page, pageSize, true);
+        const result = await fetchAfiliadosPage(page, pageSize, { incluirFoto: true });
         const afiliados = mapearAfiliados(result.data ?? []);
 
         setData(afiliados);
@@ -513,8 +559,26 @@ const Listado: React.FC = () => {
   useEffect(() => {
     const fetchChartData = async () => {
       try {
-        const result = await fetchAfiliadosPage(1, 1000, false); 
-        const allAfiliados = mapearAfiliados(result.data ?? []);
+        const pageSizeChart = 100;
+        let paginaActual = 1;
+        let totalEsperado: number | undefined;
+        const acumulado: Afiliado[] = [];
+
+        while (true) {
+          const result = await fetchAfiliadosPage(paginaActual, pageSizeChart);
+          const items = mapearAfiliados(result.data ?? []);
+          acumulado.push(...items);
+          const totalApi = result.meta?.pagination?.total;
+          if (totalEsperado === undefined) {
+            totalEsperado = totalApi;
+          }
+          if (!totalApi || acumulado.length >= totalApi || items.length < pageSizeChart) {
+            break;
+          }
+          paginaActual += 1;
+        }
+
+        const allAfiliados = acumulado;
         setChartData(procesarDatosParaGrafica(allAfiliados));
       } catch (error) {
         console.error('Error al cargar datos para la gráfica:', error);
@@ -537,7 +601,7 @@ const Listado: React.FC = () => {
       </Typography.Paragraph>
 
       <div style={{ marginTop: 24, marginBottom: 24 }}>
-        <Typography.Title level={4}>Afiliados por Seccional</Typography.Title>
+        <Typography.Title level={4}>Afiliados por Municipio</Typography.Title>
         <ResponsiveContainer width="100%" height={300}>
           <BarChart data={chartData}>
             <defs>
@@ -547,7 +611,7 @@ const Listado: React.FC = () => {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="seccional" />
+            <XAxis dataKey="municipio" />
             <YAxis />
             <Tooltip />
             <Legend />
