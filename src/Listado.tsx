@@ -1,50 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { Table, Typography, Avatar, Spin, Alert, Radio, Button, Input } from 'antd';
+import React, { useCallback, useEffect, useState } from 'react';
+import { getSession } from './session';
+import { agruparPorSeccion, cargarPersonas } from './personas';
+import type { SeccionCount } from './personas';
+import { Table, Typography, Image, Spin, Alert, Radio, Button, Input } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import cabPdfUrl from './assets/cab.pdf';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList } from 'recharts';
 
-type Afiliado = {
-  key: string;
-  id: string;
-  nombre: string;
-  paterno: string;
-  materno: string;
-  telefono: string;
-  tipoafiliacion: string;
-  seccional: string;
-  municipio: string;
-  foto: string;
-  firma: string;
-};
-
-type AfiliadoApiItem = {
-  [key: string]: unknown;
-  documentId?: string;
-  id?: string | number;
-  nombre?: string;
-  paterno?: string;
-  materno?: string;
-  telefono?: string;
-  tipoafiliacion?: string;
-  seccional?: string;
-  municipio?: string;
-  foto_frente?: {
-    formats?: {
-      thumbnail?: {
-        url?: string;
-      };
-    };
-  };
-  firma?: {
-    formats?: {
-      thumbnail?: {
-        url?: string;
-      };
-    };
-  };
-};
+import { mapearPersonas } from './personasTabla';
+import type { PersonaFila as Afiliado, PersonaApiItem as AfiliadoApiItem } from './personasTabla';
 
 type AfiliadosApiResponse = {
   data?: AfiliadoApiItem[];
@@ -56,20 +19,15 @@ type AfiliadosApiResponse = {
       total?: number;
       page?: number;
       pageSize?: number;
+      pageCount?: number;
     };
   };
-};
-
-type ChartData = {
-  municipio: string;
-  cantidad: number;
 };
 
 const Listado: React.FC = () => {
   const [data, setData] = useState<Afiliado[]>([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
-  const [generatingCredencialId, setGeneratingCredencialId] = useState<string | null>(null);
   const [error, setError] = useState<string>('');
   const [filtroSeleccionado, setFiltroSeleccionado] = useState<string>('tipo');
   const [textoBusqueda, setTextoBusqueda] = useState('');
@@ -78,49 +36,35 @@ const Listado: React.FC = () => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
-  const [chartData, setChartData] = useState<ChartData[]>([]);
+  const [chartData, setChartData] = useState<SeccionCount[]>([]);
 
-  const obtenerCampoFiltro = () =>
-    filtroSeleccionado === 'tipo'
-      ? 'tipoafiliacion'
-      : filtroSeleccionado === 'seccional'
-        ? 'seccional'
-        : 'municipio';
+  const [chartLoading, setChartLoading] = useState(true);
+  const [chartError, setChartError] = useState('');
 
-  const construirParametros = (
+  const fetchAfiliadosPage = useCallback(async (
     pagina: number,
     tamaño: number,
-    opciones?: { incluirFoto?: boolean; incluirTodo?: boolean }
+    opciones?: { incluirFoto?: boolean; incluirTodo?: boolean; signal?: AbortSignal }
   ) => {
-    const { incluirFoto = false, incluirTodo = false } = opciones ?? {};
+    const { incluirFoto = false, incluirTodo = false, signal } = opciones ?? {};
+    const token = getSession()?.jwt;
+    if (!token) throw new Error('Inicia sesión nuevamente para cargar las personas.');
     const params = new URLSearchParams({
       'pagination[page]': String(pagina),
       'pagination[pageSize]': String(tamaño),
+      'sort[0]': 'id:asc',
     });
     if (incluirTodo) {
       params.set('populate', '*');
     } else if (incluirFoto) {
-      params.set('populate[foto_frente]', 'true');
-      params.set('populate[firma]', 'true');
+      params.set('populate[0]', 'foto_frente');
     }
     if (textoFiltro.trim()) {
-      const filtroCampo = obtenerCampoFiltro();
+      const filtroCampo = filtroSeleccionado === 'tipo' ? 'tipoafiliacion' : filtroSeleccionado;
       params.set(`filters[${filtroCampo}][$containsi]`, textoFiltro.trim());
     }
-    return params;
-  };
-
-  const fetchAfiliadosPage = async (
-    pagina: number,
-    tamaño: number,
-    opciones?: { incluirFoto?: boolean; incluirTodo?: boolean }
-  ) => {
-    const token = import.meta.env.VITE_API_TOKEN;
-    if (!token) {
-      throw new Error('Token no configurado. Verifica el archivo .env y reinicia el servidor.');
-    }
-    const params = construirParametros(pagina, tamaño, opciones);
-    const response = await fetch(`https://mcdnorte.mx/api/afiliads?${params.toString()}`, {
+    const response = await fetch(`https://bkend-tampico.icu/api/personas?${params.toString()}`, {
+      signal,
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
@@ -128,9 +72,11 @@ const Listado: React.FC = () => {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Error response:', errorText);
-      throw new Error(`Error ${response.status}: Verifica que el token sea correcto`);
+      const errorBody = await response.json().catch(() => null);
+      const detail = typeof errorBody?.error?.message === 'string'
+        ? errorBody.error.message
+        : 'El servidor rechazó la solicitud de personas.';
+      throw new Error(`Error ${response.status}: ${detail}`);
     }
 
     const result: AfiliadosApiResponse = await response.json();
@@ -139,40 +85,12 @@ const Listado: React.FC = () => {
       throw new Error(result.error.message || 'Error al cargar datos');
     }
 
-    if (!result.data) {
+    if (!Array.isArray(result.data)) {
       throw new Error('No se encontraron datos');
     }
 
     return result;
-  };
-
-  const mapearAfiliados = (items: AfiliadoApiItem[]): Afiliado[] =>
-    items.map((item) => ({
-      key: String(item.documentId ?? item.id ?? ''),
-      id: String(item.id ?? ''),
-      nombre: item.nombre ?? '',
-      paterno: item.paterno ?? '',
-      materno: item.materno ?? '',
-      telefono: item.telefono ?? '',
-      tipoafiliacion: item.tipoafiliacion ?? '',
-      seccional: item.seccional ?? '',
-      municipio: item.municipio ?? '',
-      foto: item.foto_frente?.formats?.thumbnail?.url ?? '',
-      firma: item.firma?.formats?.thumbnail?.url ?? '',
-    }));
-
-  const procesarDatosParaGrafica = (afiliados: Afiliado[]): ChartData[] => {
-    const conteo = afiliados.reduce((acc, afiliado) => {
-      const municipio = afiliado.municipio || 'Sin municipio';
-      acc[municipio] = (acc[municipio] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-
-    return Object.entries(conteo).map(([municipio, cantidad]) => ({
-      municipio,
-      cantidad,
-    }));
-  };
+  }, [filtroSeleccionado, textoFiltro]);
 
   const descargarBlob = (nombreArchivo: string, blob: Blob) => {
     const url = window.URL.createObjectURL(blob);
@@ -183,124 +101,6 @@ const Listado: React.FC = () => {
     link.click();
     link.remove();
     window.URL.revokeObjectURL(url);
-  };
-
-  const crearImagenCircular = async (imageUrl: string, size: number) => {
-    const response = await fetch(imageUrl);
-    if (!response.ok) {
-      throw new Error('No se pudo descargar la foto del afiliado.');
-    }
-    const blob = await response.blob();
-    const bitmap = await createImageBitmap(blob);
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('No se pudo preparar el canvas para la credencial.');
-    }
-    ctx.beginPath();
-    ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.clip();
-    ctx.drawImage(bitmap, 0, 0, size, size);
-    const pngBlob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((output) => {
-        if (output) {
-          resolve(output);
-        } else {
-          reject(new Error('No se pudo generar la imagen circular.'));
-        }
-      }, 'image/png');
-    });
-    return pngBlob.arrayBuffer();
-  };
-
-  const obtenerUrlFoto = (foto: string) =>
-    foto.startsWith('http') ? foto : `https://mcdnorte.mx${foto}`;
-
-  const generarCredencial = async (registro: Afiliado) => {
-    if (!registro.foto) {
-      setError('El afiliado no tiene foto para generar la credencial.');
-      return;
-    }
-    try {
-      setGeneratingCredencialId(registro.id);
-      const pdfResponse = await fetch(cabPdfUrl);
-      if (!pdfResponse.ok) {
-        throw new Error('No se pudo cargar el formato de credencial.');
-      }
-      const pdfBytes = await pdfResponse.arrayBuffer();
-      const pdfDoc = await PDFDocument.load(pdfBytes);
-      const pagina = pdfDoc.getPages()[0];
-      const size = 56;
-      const centerX = 80;
-      const centerY = 174;
-      const imagenBytes = await crearImagenCircular(obtenerUrlFoto(registro.foto), size);
-      const imagen = await pdfDoc.embedPng(imagenBytes);
-      pagina.drawImage(imagen, {
-        x: centerX - size / 2,
-        y: centerY - size / 2,
-        width: size,
-        height: size,
-      });
-      const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-      const nombreCompleto = `${registro.nombre} ${registro.paterno} ${registro.materno}`.trim();
-      const pageWidth = pagina.getWidth();
-      let fontSize = 14;
-      let textWidth = font.widthOfTextAtSize(nombreCompleto, fontSize);
-      while (textWidth > pageWidth && fontSize > 1) {
-        fontSize -= 1;
-        textWidth = font.widthOfTextAtSize(nombreCompleto, fontSize);
-      }
-      const textX = (pageWidth - textWidth) / 2;
-      pagina.drawText(nombreCompleto, {
-        x: textX,
-        y: 130,
-        size: fontSize,
-        font,
-        color: rgb(58 / 255, 62 / 255, 114 / 255),
-      });
-
-      if (registro.firma) {
-        const paginas = pdfDoc.getPages();
-        if (paginas.length > 1) {
-          const segundaPagina = paginas[1];
-          const urlFirma = obtenerUrlFoto(registro.firma);
-          try {
-            const firmaBytesResponse = await fetch(urlFirma);
-            if (firmaBytesResponse.ok) {
-              const firmaBytes = await firmaBytesResponse.arrayBuffer();
-              const imagenFirma = await pdfDoc.embedPng(firmaBytes).catch(() => pdfDoc.embedJpg(firmaBytes).catch(() => null));
-
-              if (imagenFirma) {
-                const signatureWidth = 105;
-                const signatureHeight = 21;
-                segundaPagina.drawImage(imagenFirma, {
-                  x: 27,
-                  y: 149,
-                  width: signatureWidth,
-                  height: signatureHeight,
-                });
-              } else {
-                console.error("No se pudo incrustar la imagen de la firma.");
-              }
-            }
-          } catch (e) {
-            console.error("Error al incrustar la firma:", e);
-          }
-        }
-      }
-
-      const outputBytes = await pdfDoc.save();
-      descargarBlob(`credencial-${registro.id || 'afiliado'}.pdf`, new Blob([new Uint8Array(outputBytes)], { type: 'application/pdf' }));
-      setError('');
-    } catch (error) {
-      console.error('Error al generar credencial:', error);
-      setError(error instanceof Error ? error.message : 'Error desconocido');
-    } finally {
-      setGeneratingCredencialId(null);
-    }
   };
 
   const aplanarRegistro = (valor: unknown, prefijo = ''): Record<string, string> => {
@@ -349,7 +149,7 @@ const Listado: React.FC = () => {
     const escapar = (valor: string) => `"${String(valor).replace(/"/g, '""')}"`;
     const csv = [encabezados, ...filas].map((fila) => fila.map(escapar).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    descargarBlob('afiliados.csv', blob);
+    descargarBlob('promovidos.csv', blob);
   };
 
   const exportarPdf = (afiliados: Afiliado[]) => {
@@ -357,7 +157,7 @@ const Listado: React.FC = () => {
       .map(
         (item) => `
           <tr>
-            <td>${item.foto ? `<img src="https://mcdnorte.mx${item.foto}" />` : ''}</td>
+            <td>${item.foto ? `<img src="${item.foto}" />` : ''}</td>
             <td>${item.nombre}</td>
             <td>${item.paterno}</td>
             <td>${item.materno}</td>
@@ -373,7 +173,7 @@ const Listado: React.FC = () => {
     const contenido = `
       <html>
         <head>
-          <title>Listado de Afiliados</title>
+          <title>Listado de Promovidos</title>
           <style>
             body { font-family: Arial, sans-serif; margin: 24px; }
             h1 { font-size: 18px; margin-bottom: 12px; }
@@ -384,7 +184,7 @@ const Listado: React.FC = () => {
           </style>
         </head>
         <body>
-          <h1>Listado de Afiliados</h1>
+          <h1>Listado de Promovidos</h1>
           <table>
             <thead>
               <tr>
@@ -425,22 +225,6 @@ const Listado: React.FC = () => {
       key: 'id',
     },
     {
-      title: 'Foto',
-      dataIndex: 'foto',
-      key: 'foto',
-      render: (foto: string) => (
-        <Avatar src={foto ? `https://mcdnorte.mx${foto}` : undefined} size={48} />
-      ),
-    },
-    {
-      title: 'Firma',
-      dataIndex: 'firma',
-      key: 'firma',
-      render: (firma: string) => (
-        <Avatar src={firma ? `https://mcdnorte.mx${firma}` : undefined} size={48} shape="square" />
-      ),
-    },
-    {
       title: 'Nombre',
       dataIndex: 'nombre',
       key: 'nombre',
@@ -477,15 +261,12 @@ const Listado: React.FC = () => {
     },
     {
       title: 'Credencial',
-      key: 'credencial',
-      render: (_, record) => (
-        <Button
-          onClick={() => generarCredencial(record)}
-          loading={generatingCredencialId === record.id}
-        >
-          Credencial
-        </Button>
-      ),
+      key: 'foto_frente',
+      dataIndex: 'foto',
+      render: (foto: string) => foto ? (
+        <Image src={foto} width={64} height={48} style={{ objectFit: 'contain' }}
+          alt="Foto frontal" preview={false} />
+      ) : <Typography.Text type="secondary">Sin imagen</Typography.Text>,
     },
   ];
 
@@ -496,7 +277,7 @@ const Listado: React.FC = () => {
       const incluirTodo = formatoSeleccionado === 'excel';
       const pageSizeExport = 100;
       let paginaActual = 1;
-      let totalEsperado: number | undefined;
+      let registrosCargados = 0;
       const acumulado: Afiliado[] = [];
       const acumuladoPorId = new Map<string, AfiliadoApiItem>();
 
@@ -510,15 +291,15 @@ const Listado: React.FC = () => {
             acumuladoPorId.set(llave, { ...previo, ...item });
           });
         } else {
-          acumulado.push(...mapearAfiliados(itemsCrudos));
+          acumulado.push(...mapearPersonas(itemsCrudos));
         }
-        const totalApi = result.meta?.pagination?.total;
-        if (totalEsperado === undefined) {
-          totalEsperado = totalApi;
-        }
-        if (!totalApi || paginaActual * pageSizeExport >= totalApi || itemsCrudos.length < pageSizeExport) {
-          break;
-        }
+        registrosCargados += itemsCrudos.length;
+        const pagination = result.meta?.pagination;
+        if (
+          itemsCrudos.length === 0 ||
+          (pagination?.pageCount !== undefined && paginaActual >= pagination.pageCount) ||
+          (pagination?.total !== undefined && registrosCargados >= pagination.total)
+        ) break;
         paginaActual += 1;
       }
 
@@ -536,90 +317,100 @@ const Listado: React.FC = () => {
   };
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchAfiliados = async () => {
       try {
         setLoading(true);
-        const result = await fetchAfiliadosPage(page, pageSize, { incluirFoto: true });
-        const afiliados = mapearAfiliados(result.data ?? []);
+        const result = await fetchAfiliadosPage(page, pageSize, { incluirFoto: true, signal: controller.signal });
+        if (controller.signal.aborted) return;
+        const afiliados = mapearPersonas(result.data ?? []);
 
         setData(afiliados);
         setTotal(result.meta?.pagination?.total ?? 0);
         setError('');
       } catch (error) {
-        console.error('Error al cargar afiliados:', error);
+        if (controller.signal.aborted) return;
+        setData([]);
+        setTotal(0);
+        console.error('Error al cargar personas:', error);
         setError(error instanceof Error ? error.message : 'Error desconocido');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchAfiliados();
-  }, [page, pageSize, filtroSeleccionado, textoFiltro]);
+    return () => controller.abort();
+  }, [page, pageSize, fetchAfiliadosPage]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    let fetching = false;
     const fetchChartData = async () => {
+      if (fetching || controller.signal.aborted) return;
+      fetching = true;
       try {
-        const pageSizeChart = 100;
-        let paginaActual = 1;
-        let totalEsperado: number | undefined;
-        const acumulado: Afiliado[] = [];
-
-        while (true) {
-          const result = await fetchAfiliadosPage(paginaActual, pageSizeChart);
-          const items = mapearAfiliados(result.data ?? []);
-          acumulado.push(...items);
-          const totalApi = result.meta?.pagination?.total;
-          if (totalEsperado === undefined) {
-            totalEsperado = totalApi;
-          }
-          if (!totalApi || acumulado.length >= totalApi || items.length < pageSizeChart) {
-            break;
-          }
-          paginaActual += 1;
+        const session = getSession();
+        if (!session) throw new Error('Inicia sesión nuevamente para cargar la gráfica.');
+        const personas = await cargarPersonas(session.jwt, controller.signal);
+        if (!controller.signal.aborted) {
+          setChartData(agruparPorSeccion(personas));
+          setChartError('');
         }
-
-        const allAfiliados = acumulado;
-        setChartData(procesarDatosParaGrafica(allAfiliados));
       } catch (error) {
-        console.error('Error al cargar datos para la gráfica:', error);
+        if (!controller.signal.aborted) {
+          setChartError(error instanceof Error ? error.message : 'No se pudo cargar la gráfica.');
+        }
+      } finally {
+        fetching = false;
+        if (!controller.signal.aborted) setChartLoading(false);
       }
     };
-
-    fetchChartData();
-    const intervalId = setInterval(fetchChartData, 5000);
-
-    return () => clearInterval(intervalId);
+    void fetchChartData();
+    const intervalId = window.setInterval(() => void fetchChartData(), 3000);
+    return () => {
+      window.clearInterval(intervalId);
+      controller.abort();
+    };
   }, []);
 
   return (
     <section>
       <Typography.Title level={3} style={{ margin: 0 }}>
-        Listado de Afiliados
+        Listado de Promovidos
       </Typography.Title>
       <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-        Consulta rápida de afiliados registrados.
+        Consulta rápida de promovidos registrados.
       </Typography.Paragraph>
 
       <div style={{ marginTop: 24, marginBottom: 24 }}>
-        <Typography.Title level={4}>Afiliados por Municipio</Typography.Title>
+        <Typography.Title level={4}>Promovidos por sección</Typography.Title>
+        {chartError && <Alert type="error" showIcon message={chartError} />}
+        {!chartLoading && !chartError && chartData.length === 0 && (
+          <Typography.Paragraph>No hay personas registradas para graficar.</Typography.Paragraph>
+        )}
+        <Spin spinning={chartLoading} tip="Cargando todas las personas...">
+        <div>
         <ResponsiveContainer width="100%" height={300}>
           <BarChart data={chartData}>
             <defs>
-              <linearGradient id="colorOrangeGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#ffbe7b" stopOpacity={0.8}/>
-                <stop offset="95%" stopColor="#ff7e00" stopOpacity={0.8}/>
+              <linearGradient id="colorMagentaGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#ff80d5" stopOpacity={0.8}/>
+                <stop offset="95%" stopColor="#e600a9" stopOpacity={0.8}/>
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="municipio" />
-            <YAxis />
-            <Tooltip />
+            <CartesianGrid strokeDasharray="3 3" stroke="#702052" />
+            <XAxis dataKey="seccion" stroke="#cfc3cf" />
+            <YAxis allowDecimals={false} stroke="#cfc3cf" />
+            <Tooltip contentStyle={{ background: '#141014', border: '1px solid #c02691', color: '#f5f0f5' }} itemStyle={{ color: '#ff9dde' }} cursor={{ fill: '#360b29' }} />
             <Legend />
-            <Bar dataKey="cantidad" fill="url(#colorOrangeGradient)" name="Cantidad de Afiliados">
-              <LabelList dataKey="cantidad" position="top" />
+            <Bar dataKey="cantidad" fill="url(#colorMagentaGradient)" name="Cantidad de promovidos">
+              <LabelList dataKey="cantidad" position="top" fill="#f5f0f5" />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
+        </div>
+        </Spin>
       </div>
 
       {error && (
@@ -633,7 +424,7 @@ const Listado: React.FC = () => {
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 16 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', flex: '1 1 500px' }}>
-          <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px', borderRadius: 4 }}>
+          <fieldset style={{ border: '1px solid #c02691', padding: '8px 12px', borderRadius: 4 }}>
             <legend style={{ padding: '0 6px' }}>Filtro</legend>
             <Radio.Group
               onChange={(event) => {
@@ -668,7 +459,7 @@ const Listado: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', flex: '1 1 auto' }}>
-          <fieldset style={{ border: '1px solid #d9d9d9', padding: '8px 12px', borderRadius: 4 }}>
+          <fieldset style={{ border: '1px solid #c02691', padding: '8px 12px', borderRadius: 4 }}>
             <legend style={{ padding: '0 6px' }}>Formato</legend>
             <Radio.Group
               onChange={(event) => setFormatoSeleccionado(event.target.value)}

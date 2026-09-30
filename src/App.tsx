@@ -3,6 +3,7 @@ import { MenuOutlined, UserOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { Layout, Menu, theme, Button } from 'antd';
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { clearSession } from "./session";
 
 const { Header, Content, Sider } = Layout;
 
@@ -28,13 +29,14 @@ const App: React.FC = () => {
   const selectedKeys = [location.pathname];
 
   return (
-    <Layout>
+    <Layout style={{ minHeight: '100vh' }}>
       <Header
         style={{
           display: 'flex',
           alignItems: 'center',
           padding: 0,
-          background: 'linear-gradient(90deg, #ffb347 0%, #ff7a18 100%)',
+          background: 'linear-gradient(90deg, #f062c0 0%, #c0008b 100%)',
+          borderBottom: '1px solid #c02691',
           justifyContent: 'space-between',
         }}
       >
@@ -66,7 +68,7 @@ const App: React.FC = () => {
         <Button
           type="text"
           onClick={() => {
-            localStorage.removeItem("session");
+            clearSession();
             navigate('/login');
           }}
           style={{
@@ -83,7 +85,7 @@ const App: React.FC = () => {
           style={{ padding: '24px 0', background: colorBgContainer, borderRadius: borderRadiusLG }}
         >
           <Sider
-            style={{ background: colorBgContainer }}
+            style={{ background: colorBgContainer, borderRight: '1px solid #c02691' }}
             width={200}
             collapsible
             collapsed={collapsed}
