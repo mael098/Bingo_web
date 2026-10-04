@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Typography, Spin, Alert } from 'antd';
 import { GoogleMap, useJsApiLoader, MarkerF } from '@react-google-maps/api';
-import logoIcon from './assets/logo.png';
+import logoIcon from './assets/logo 360 sin fondo 3D.png';
 
 type Ubicacion = {
   latitud: number;

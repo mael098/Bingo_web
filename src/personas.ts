@@ -22,7 +22,12 @@ export function agruparPorSeccion(personas: Persona[]): SeccionCount[] {
     .sort((a, b) => a.seccion.localeCompare(b.seccion, 'es', { numeric: true }));
 }
 
-export async function cargarPersonas(jwt: string, signal?: AbortSignal): Promise<Persona[]> {
+export function cargarPersonas(jwt: string, signal?: AbortSignal): Promise<Persona[]> {
+  return cargarColeccion('personas', jwt, signal);
+}
+
+// Recorre todas las páginas que entrega Strapi para la colección indicada.
+export async function cargarColeccion(coleccion: string, jwt: string, signal?: AbortSignal): Promise<Persona[]> {
   const personas: Persona[] = [];
   let page = 1;
   while (true) {
@@ -31,14 +36,14 @@ export async function cargarPersonas(jwt: string, signal?: AbortSignal): Promise
       'pagination[pageSize]': '100',
       'sort[0]': 'id:asc',
     });
-    const response = await fetch(`https://bkend-tampico.icu/api/personas?${params}`, {
+    const response = await fetch(`https://bkend-tampico.icu/api/${coleccion}?${params}`, {
       headers: { Authorization: `Bearer ${jwt}` },
       signal,
     });
-    if (!response.ok) throw new Error(`No se pudieron cargar las personas (HTTP ${response.status}).`);
+    if (!response.ok) throw new Error(`No se pudieron cargar los registros de ${coleccion} (HTTP ${response.status}).`);
     const result = await response.json();
     if (result.error || !Array.isArray(result.data)) {
-      throw new Error('La respuesta de personas no contiene una lista válida.');
+      throw new Error(`La respuesta de ${coleccion} no contiene una lista válida.`);
     }
     const pagination = result.meta?.pagination;
     if (pagination?.page !== undefined && pagination.page !== page) {
@@ -52,7 +57,7 @@ export async function cargarPersonas(jwt: string, signal?: AbortSignal): Promise
     if ((hasPageCount && page >= pageCount) || (hasTotal && personas.length >= total)) break;
     if (result.data.length === 0) {
       if ((hasPageCount && page < pageCount) || (hasTotal && personas.length < total)) {
-        throw new Error('La carga de personas quedó incompleta. Intenta nuevamente.');
+        throw new Error(`La carga de ${coleccion} quedó incompleta. Intenta nuevamente.`);
       }
       break;
     }

@@ -14,7 +14,8 @@ const items2: MenuProps['items'] = [
     label: 'Usuarios',
     children: [
       { key: '/listado', label: 'Listado' },
-      { key: '/ubicaciones', label: 'Ubicaciones' },
+      // { key: '/ubicaciones', label: 'Ubicaciones' }, // Oculto del menú
+      { key: '/bingo', label: 'Bingo' },
     ],
   },
 ];

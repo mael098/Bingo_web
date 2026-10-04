@@ -11,6 +11,7 @@ import Login from './Login.tsx'    // crea este archivo en src/
 import RequireAuth from './RequireAuth.tsx'
 import Listado from './Listado.tsx'
 import Ubicaciones from './Ubicaciones.tsx'
+import Bingo from './Bingo.tsx'
 
 
 const router = createBrowserRouter([
@@ -25,6 +26,7 @@ const router = createBrowserRouter([
           { index: true, element: <Navigate to="/listado" replace /> },
           { path: "listado", element: <Listado /> },
           { path: "ubicaciones", element: <Ubicaciones /> },
+          { path: "bingo", element: <Bingo /> },
         ],
       },
     ],
