@@ -1,17 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Typography, Spin, Alert } from 'antd';
 import { GoogleMap, useJsApiLoader, MarkerF } from '@react-google-maps/api';
-import logoIcon from './assets/logo 360 sin fondo 3D.png';
+import { cargarPersonas } from './personas';
+import { getSession } from './session';
 
 type Ubicacion = {
   latitud: number;
   longitud: number;
+  nombre: string;
+  direccion: string;
 };
 
-type ApiItem = {
-  latitud: string;
-  longitud: string;
-};
+function texto(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+}
+
+function coordenada(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && value.trim()) return Number(value);
+  return NaN;
+}
 
 const MapContainer: React.FC<{ ubicaciones: Ubicacion[] }> = ({ ubicaciones }) => {
   const { isLoaded, loadError } = useJsApiLoader({
@@ -42,15 +50,7 @@ const MapContainer: React.FC<{ ubicaciones: Ubicacion[] }> = ({ ubicaciones }) =
         <MarkerF
           key={index}
           position={{ lat: loc.latitud, lng: loc.longitud }}
-          icon={
-            window.google?.maps
-              ? {
-                  url: logoIcon,
-                  scaledSize: new window.google.maps.Size(40, 40),
-                  anchor: new window.google.maps.Point(20, 20),
-                }
-              : undefined
-          }
+          title={`${loc.nombre}\n${loc.direccion}`}
         />
       ))}
     </GoogleMap>
@@ -64,63 +64,48 @@ const Ubicaciones: React.FC = () => {
   const [locations, setLocations] = useState<Ubicacion[]>([]);
 
   useEffect(() => {
-    const fetchAllAfiliads = async () => {
-      const token = import.meta.env.VITE_API_TOKEN;
-      if (!token) {
-        throw new Error('Token no configurado. Verifica el archivo .env y reinicia el servidor.');
-      }
-
-      const baseUrl = 'https://mcdnorte.mx/api/afiliads';
-      const pageSize = 100;
-      let page = 1;
-      let all: ApiItem[] = [];
-      let pageCount = 1;
-
-      do {
-        const url = `${baseUrl}?pagination[page]=${page}&pagination[pageSize]=${pageSize}`;
-        const response = await fetch(url, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error(`Error ${response.status} en página ${page}: Verifica que el token sea correcto`);
-        }
-
-        const result = await response.json();
-        if (result.error) {
-          throw new Error(result.error.message || 'Error al cargar datos');
-        }
-
-        all = all.concat(result.data || []);
-        pageCount = result.meta?.pagination?.pageCount ?? page;
-        page += 1;
-      } while (page <= pageCount);
-
-      return all;
-    };
+    const controller = new AbortController();
 
     const fetchLocations = async () => {
       try {
-        const allData = await fetchAllAfiliads();
-        
-        const ubicaciones: Ubicacion[] = allData
-          .map((item: ApiItem) => ({ latitud: parseFloat(item.latitud), longitud: parseFloat(item.longitud) }))
-          .filter((u: Ubicacion) => u && !isNaN(u.latitud) && !isNaN(u.longitud));
-        
+        const jwt = getSession()?.jwt;
+        if (!jwt) throw new Error('Inicia sesión nuevamente para cargar las personas.');
+        const personas = await cargarPersonas(jwt, controller.signal);
+        if (controller.signal.aborted) return;
+
+        const ubicaciones = personas.map((persona) => {
+          const fields = persona.attributes && typeof persona.attributes === 'object'
+            ? persona.attributes as Record<string, unknown> : persona;
+          return {
+            latitud: coordenada(fields.latitud),
+            longitud: coordenada(fields.longitud),
+            nombre: [fields.nombre, fields.paterno, fields.materno]
+              .map(texto).filter(Boolean).join(' ') || 'Nombre no registrado',
+            direccion: texto(fields.direccion) || texto(fields['dirección']) ||
+              [
+                [fields.calle, fields.numero].map(texto).filter(Boolean).join(' '),
+                texto(fields.colonia),
+                texto(fields.municipio),
+              ].filter(Boolean).join(', ') || 'Dirección no registrada',
+          };
+        }).filter(({ latitud, longitud }) =>
+          Number.isFinite(latitud) && Math.abs(latitud) <= 90 &&
+          Number.isFinite(longitud) && Math.abs(longitud) <= 180
+        );
+
         setLocations(ubicaciones);
 
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error('Error al cargar ubicaciones:', error);
         setError(error instanceof Error ? error.message : 'Error desconocido');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
-    fetchLocations();
+    void fetchLocations();
+    return () => controller.abort();
   }, []);
 
   return (
@@ -129,11 +114,14 @@ const Ubicaciones: React.FC = () => {
         Ubicaciones
       </Typography.Title>
       <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-        Mapa general de ubicaciones activas.
+        Mapa de las personas con coordenadas registradas.
       </Typography.Paragraph>
       {error && <Alert message="Error" description={error} type="error" showIcon style={{ marginTop: 16 }} />}
       <Spin spinning={loading} tip="Cargando datos de ubicación...">
         <Card style={{ marginTop: 16 }}>
+          {!loading && !error && locations.length === 0 && (
+            <Alert type="info" showIcon message="No hay personas con coordenadas válidas para mostrar." style={{ marginBottom: 16 }} />
+          )}
           <MapContainer ubicaciones={locations} />
         </Card>
       </Spin>
