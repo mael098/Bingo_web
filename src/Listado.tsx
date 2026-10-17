@@ -52,7 +52,7 @@ const Listado: React.FC = () => {
     const params = new URLSearchParams({
       'pagination[page]': String(pagina),
       'pagination[pageSize]': String(tamaño),
-      'sort[0]': 'id:asc',
+      'sort[0]': 'id:desc',
     });
     if (incluirTodo) {
       params.set('populate', '*');
