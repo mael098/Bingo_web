@@ -25,13 +25,8 @@ type BingosApiResponse = {
 };
 
 const columns: ColumnsType<Integrante> = [
-  { title: 'ID', dataIndex: 'id', key: 'id' },
   { title: 'Nombre', dataIndex: 'nombre', key: 'nombre' },
-  { title: 'Apellido Paterno', dataIndex: 'paterno', key: 'paterno' },
-  { title: 'Apellido Materno', dataIndex: 'materno', key: 'materno' },
-  { title: 'Teléfono', dataIndex: 'telefono', key: 'telefono' },
   { title: 'Seccional', dataIndex: 'seccional', key: 'seccional' },
-  { title: 'Municipio', dataIndex: 'municipio', key: 'municipio' },
 ];
 
 const Bingo: React.FC = () => {

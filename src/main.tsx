@@ -12,6 +12,7 @@ import RequireAuth from './RequireAuth.tsx'
 import Listado from './Listado.tsx'
 import Ubicaciones from './Ubicaciones.tsx'
 import Bingo from './Bingo.tsx'
+import Capturas from './Capturas.tsx'
 
 
 const router = createBrowserRouter([
@@ -27,6 +28,7 @@ const router = createBrowserRouter([
           { path: "listado", element: <Listado /> },
           { path: "ubicaciones", element: <Ubicaciones /> },
           { path: "bingo", element: <Bingo /> },
+          { path: "capturas", element: <Capturas /> },
         ],
       },
     ],

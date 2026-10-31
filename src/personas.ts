@@ -27,7 +27,7 @@ export function cargarPersonas(jwt: string, signal?: AbortSignal): Promise<Perso
 }
 
 // Recorre todas las páginas que entrega Strapi para la colección indicada.
-export async function cargarColeccion(coleccion: string, jwt: string, signal?: AbortSignal): Promise<Persona[]> {
+export async function cargarColeccion(coleccion: string, jwt: string, signal?: AbortSignal, populate?: string): Promise<Persona[]> {
   const personas: Persona[] = [];
   let page = 1;
   while (true) {
@@ -36,6 +36,7 @@ export async function cargarColeccion(coleccion: string, jwt: string, signal?: A
       'pagination[pageSize]': '100',
       'sort[0]': 'id:asc',
     });
+    if (populate) params.set('populate', populate);
     const response = await fetch(`https://bkend-tampico.icu/api/${coleccion}?${params}`, {
       headers: { Authorization: `Bearer ${jwt}` },
       signal,
