@@ -51,7 +51,7 @@ const Bingo: React.FC = () => {
         const params = new URLSearchParams({
           'pagination[page]': String(page),
           'pagination[pageSize]': String(pageSize),
-          'sort[0]': 'id:asc',
+          'sort[0]': 'id:desc',
         });
         const response = await fetch(`https://bkend-tampico.icu/api/bingos?${params.toString()}`, {
           signal: controller.signal,
