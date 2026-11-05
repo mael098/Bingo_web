@@ -17,6 +17,7 @@ const items2: MenuProps['items'] = [
       { key: '/ubicaciones', label: 'Ubicaciones' },
       { key: '/bingo', label: 'Bingo' },
       { key: '/capturas', label: 'Capturas' },
+      { key: '/importacion', label: 'Importación' },
     ],
   },
 ];
