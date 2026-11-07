@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getSession } from './session';
-import { agruparPorSeccion, cargarPersonas } from './personas';
-import type { SeccionCount } from './personas';
-import { Table, Typography, Image, Spin, Alert, Radio, Button, Input } from 'antd';
+import { agruparPorSeccion, cargarColeccion, cargarPersonas } from './personas';
+import { Table, Typography, Image, Spin, Alert, Radio, Button, Input, Modal } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList } from 'recharts';
 
@@ -36,7 +35,15 @@ const Listado: React.FC = () => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [total, setTotal] = useState(0);
-  const [chartData, setChartData] = useState<SeccionCount[]>([]);
+  const [chartData, setChartData] = useState<{
+    seccion: string;
+    votantes: number;
+    metaPromocion: number;
+    unicos: number;
+    personas: number;
+  }[]>([]);
+  const [seccionSeleccionada, setSeccionSeleccionada] = useState<string | null>(null);
+  const seccionAmpliada = chartData.find((item) => item.seccion === seccionSeleccionada);
 
   const [chartLoading, setChartLoading] = useState(true);
   const [chartError, setChartError] = useState('');
@@ -352,9 +359,28 @@ const Listado: React.FC = () => {
       try {
         const session = getSession();
         if (!session) throw new Error('Inicia sesión nuevamente para cargar la gráfica.');
-        const personas = await cargarPersonas(session.jwt, controller.signal);
+        const [secciones, personas] = await Promise.all([
+          cargarColeccion('secciones', session.jwt, controller.signal),
+          cargarPersonas(session.jwt, controller.signal),
+        ]);
+        const personasPorSeccion = new Map(
+          agruparPorSeccion(personas).map(({ seccion, cantidad }) => [seccion, cantidad]),
+        );
+        const datos = secciones.map((registro) => {
+          const campos = registro.attributes && typeof registro.attributes === 'object'
+            ? registro.attributes as Record<string, unknown> : registro;
+          const seccion = String(campos.seccion ?? '').trim();
+          const votantes = Number(campos.votantes);
+          if (!seccion || campos.votantes == null || !Number.isSafeInteger(votantes) || votantes < 0) {
+            throw new Error('La respuesta de secciones contiene una sección o cantidad de votantes inválida.');
+          }
+          return {
+            seccion, votantes, metaPromocion: votantes * 0.6, unicos: votantes * 0.3,
+            personas: personasPorSeccion.get(seccion) ?? 0,
+          };
+        }).sort((a, b) => a.seccion.localeCompare(b.seccion, 'es', { numeric: true }));
         if (!controller.signal.aborted) {
-          setChartData(agruparPorSeccion(personas));
+          setChartData(datos);
           setChartError('');
         }
       } catch (error) {
@@ -367,7 +393,7 @@ const Listado: React.FC = () => {
       }
     };
     void fetchChartData();
-    const intervalId = window.setInterval(() => void fetchChartData(), 3000);
+    const intervalId = window.setInterval(() => void fetchChartData(), 12000);
     return () => {
       window.clearInterval(intervalId);
       controller.abort();
@@ -375,7 +401,7 @@ const Listado: React.FC = () => {
   }, []);
 
   return (
-    <section>
+    <section style={{ minWidth: 0, maxWidth: '100%' }}>
       <Typography.Title level={3} style={{ margin: 0 }}>
         Listado de Promovidos
       </Typography.Title>
@@ -384,15 +410,17 @@ const Listado: React.FC = () => {
       </Typography.Paragraph>
 
       <div style={{ marginTop: 24, marginBottom: 24 }}>
-        <Typography.Title level={4}>Promovidos por sección</Typography.Title>
+        <Typography.Title level={4}>Votantes por sección</Typography.Title>
+        <Typography.Paragraph type="secondary">Haz clic en el nombre de una sección en la base para ampliar su gráfica.</Typography.Paragraph>
         {chartError && <Alert type="error" showIcon message={chartError} />}
         {!chartLoading && !chartError && chartData.length === 0 && (
-          <Typography.Paragraph>No hay personas registradas para graficar.</Typography.Paragraph>
+          <Typography.Paragraph>No hay secciones registradas para graficar.</Typography.Paragraph>
         )}
-        <Spin spinning={chartLoading} tip="Cargando todas las personas...">
-        <div>
+        <Spin spinning={chartLoading} tip="Cargando secciones...">
+        <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Gráfica de votantes por sección con desplazamiento horizontal">
+        <div style={{ minWidth: Math.max(600, chartData.length * 88 + 80) }}>
         <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={chartData}>
+          <BarChart data={chartData} barGap={-40} margin={{ top: 24, right: 24, bottom: 8, left: 8 }}>
             <defs>
               <linearGradient id="colorMagentaGradient" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#ff80d5" stopOpacity={0.8}/>
@@ -400,18 +428,87 @@ const Listado: React.FC = () => {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="#702052" />
-            <XAxis dataKey="seccion" stroke="#cfc3cf" />
+            <XAxis dataKey="seccion" stroke="#cfc3cf" interval={0}
+              tick={(props) => {
+                const seccion = String(props.payload.value);
+                return (
+                  <g transform={`translate(${props.x},${props.y})`} role="button" tabIndex={0}
+                    aria-label={`Ampliar gráfica de la sección ${seccion}`}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setSeccionSeleccionada(seccion)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setSeccionSeleccionada(seccion);
+                      }
+                    }}>
+                    <rect x={-40} y={0} width={80} height={28} fill="transparent" />
+                    <text x={0} y={16} textAnchor="middle" fill="#cfc3cf" textDecoration="underline">{seccion}</text>
+                  </g>
+                );
+              }}
+            />
             <YAxis allowDecimals={false} stroke="#cfc3cf" />
             <Tooltip contentStyle={{ background: '#141014', border: '1px solid #c02691', color: '#f5f0f5' }} itemStyle={{ color: '#ff9dde' }} cursor={{ fill: '#360b29' }} />
             <Legend />
-            <Bar dataKey="cantidad" fill="url(#colorMagentaGradient)" name="Cantidad de promovidos">
-              <LabelList dataKey="cantidad" position="top" fill="#f5f0f5" />
+            <Bar
+              dataKey="votantes"
+              barSize={40}
+              fill="url(#colorMagentaGradient)"
+              name="Cantidad de votantes"
+            >
+              <LabelList dataKey="votantes" position="insideTop" fill="#fff" />
+            </Bar>
+            <Bar dataKey="metaPromocion" barSize={40} fill="#1677ff" name="meta de promoción">
+              <LabelList dataKey="metaPromocion" position="insideTop" fill="#fff" formatter={(value) => Number(value).toLocaleString('es-MX', { maximumFractionDigits: 1 })} />
+            </Bar>
+            <Bar dataKey="unicos" barSize={40} fill="#389e0d" name="unicos">
+              <LabelList dataKey="unicos" position="insideTop" fill="#fff" formatter={(value) => Number(value).toLocaleString('es-MX', { maximumFractionDigits: 1 })} />
+            </Bar>
+            <Bar dataKey="personas" barSize={40} fill="#d46b08" name="Confirmados" zIndex={1500}>
+              <LabelList dataKey="personas" position="top" offset={10} fill="#fff" />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
         </div>
+        </div>
         </Spin>
       </div>
+
+      <Modal
+        title={`Votantes de la sección ${seccionSeleccionada ?? ''}`}
+        open={seccionSeleccionada !== null}
+        onCancel={() => setSeccionSeleccionada(null)}
+        footer={<Button onClick={() => setSeccionSeleccionada(null)}>Volver a todas las secciones</Button>}
+        width={900}
+        centered
+      >
+        {seccionAmpliada ? (
+          <ResponsiveContainer width="100%" height={420}>
+            <BarChart data={[seccionAmpliada]} barGap={-120} margin={{ top: 32, right: 24, bottom: 16, left: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#702052" />
+              <XAxis dataKey="seccion" stroke="#cfc3cf" />
+              <YAxis allowDecimals={false} stroke="#cfc3cf" />
+              <Tooltip contentStyle={{ background: '#141014', border: '1px solid #c02691', color: '#f5f0f5' }} itemStyle={{ color: '#ff9dde' }} cursor={{ fill: '#360b29' }} />
+              <Legend />
+              <Bar dataKey="votantes" barSize={120} fill="#e600a9" name="Cantidad de votantes">
+                <LabelList dataKey="votantes" position="insideTop" fill="#fff" />
+              </Bar>
+              <Bar dataKey="metaPromocion" barSize={120} fill="#1677ff" name="meta de promoción">
+                <LabelList dataKey="metaPromocion" position="insideTop" fill="#fff" formatter={(value) => Number(value).toLocaleString('es-MX', { maximumFractionDigits: 1 })} />
+              </Bar>
+              <Bar dataKey="unicos" barSize={120} fill="#389e0d" name="unicos">
+                <LabelList dataKey="unicos" position="insideTop" fill="#fff" formatter={(value) => Number(value).toLocaleString('es-MX', { maximumFractionDigits: 1 })} />
+              </Bar>
+              <Bar dataKey="personas" barSize={120} fill="#d46b08" name="Confirmados" zIndex={1500}>
+                <LabelList dataKey="personas" position="top" offset={10} fill="#fff" />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <Typography.Paragraph>Esta sección ya no está disponible.</Typography.Paragraph>
+        )}
+      </Modal>
 
       {error && (
         <Alert
