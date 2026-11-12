@@ -375,7 +375,10 @@ const Listado: React.FC = () => {
             throw new Error('La respuesta de secciones contiene una sección o cantidad de votantes inválida.');
           }
           return {
-            seccion, votantes, metaPromocion: votantes * 0.6, unicos: votantes * 0.3,
+            seccion,
+            votantes,
+            metaPromocion: Math.trunc(votantes * 0.6),
+            unicos: Math.trunc(votantes * 0.3),
             personas: personasPorSeccion.get(seccion) ?? 0,
           };
         }).sort((a, b) => a.seccion.localeCompare(b.seccion, 'es', { numeric: true }));
@@ -410,7 +413,7 @@ const Listado: React.FC = () => {
       </Typography.Paragraph>
 
       <div style={{ marginTop: 24, marginBottom: 24 }}>
-        <Typography.Title level={4}>Votantes por sección</Typography.Title>
+        <Typography.Title level={4}>Peso electoral por Sección</Typography.Title>
         <Typography.Paragraph type="secondary">Haz clic en el nombre de una sección en la base para ampliar su gráfica.</Typography.Paragraph>
         {chartError && <Alert type="error" showIcon message={chartError} />}
         {!chartLoading && !chartError && chartData.length === 0 && (
@@ -448,24 +451,49 @@ const Listado: React.FC = () => {
                 );
               }}
             />
-            <YAxis allowDecimals={false} stroke="#cfc3cf" />
-            <Tooltip contentStyle={{ background: '#141014', border: '1px solid #c02691', color: '#f5f0f5' }} itemStyle={{ color: '#ff9dde' }} cursor={{ fill: '#360b29' }} />
+            <YAxis
+              allowDecimals={false}
+              stroke="#cfc3cf"
+              tick={(props) => {
+                const valor = props.payload.value;
+                const esCero = Number(valor) === 0;
+                return (
+                  <g transform={`translate(${props.x},${props.y})`}>
+                    <text x={0} y={0} dy={4} textAnchor="end" fill="#cfc3cf">
+                      {valor}
+                    </text>
+                    {esCero && (
+                      <text x={24} y={24} textAnchor="end" fill="#cfc3cf">
+                        Sección
+                      </text>
+                    )}
+                  </g>
+                );
+              }}
+            />
+            <Tooltip
+              labelFormatter={(label) => `Sección ${label}`}
+              formatter={(value) => Math.trunc(Number(value))}
+              contentStyle={{ background: '#141014', border: '1px solid #c02691', color: '#f5f0f5' }}
+              itemStyle={{ color: '#ff9dde' }}
+              cursor={{ fill: '#360b29' }}
+            />
             <Legend />
             <Bar
               dataKey="votantes"
               barSize={40}
               fill="url(#colorMagentaGradient)"
-              name="Cantidad de votantes"
+              name="Peso electoral"
             >
               <LabelList dataKey="votantes" position="insideTop" fill="#fff" />
             </Bar>
-            <Bar dataKey="metaPromocion" barSize={40} fill="#1677ff" name="meta de promoción">
-              <LabelList dataKey="metaPromocion" position="insideTop" fill="#fff" formatter={(value) => Number(value).toLocaleString('es-MX', { maximumFractionDigits: 1 })} />
+            <Bar dataKey="metaPromocion" barSize={40} fill="#1677ff" name="Meta de promoción">
+              <LabelList dataKey="metaPromocion" position="insideTop" fill="#fff" formatter={(value) => Math.trunc(Number(value))} />
             </Bar>
-            <Bar dataKey="unicos" barSize={40} fill="#389e0d" name="unicos">
-              <LabelList dataKey="unicos" position="insideTop" fill="#fff" formatter={(value) => Number(value).toLocaleString('es-MX', { maximumFractionDigits: 1 })} />
+            <Bar dataKey="unicos" barSize={40} fill="#389e0d" name="Meta de votación">
+              <LabelList dataKey="unicos" position="insideTop" fill="#fff" formatter={(value) => Math.trunc(Number(value))} />
             </Bar>
-            <Bar dataKey="personas" barSize={40} fill="#d46b08" name="Confirmados" zIndex={1500}>
+            <Bar dataKey="personas" barSize={40} fill="#d46b08" name="Únicos" zIndex={1500}>
               <LabelList dataKey="personas" position="top" offset={10} fill="#fff" />
             </Bar>
           </BarChart>
@@ -488,19 +516,44 @@ const Listado: React.FC = () => {
             <BarChart data={[seccionAmpliada]} barGap={-120} margin={{ top: 32, right: 24, bottom: 16, left: 8 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#702052" />
               <XAxis dataKey="seccion" stroke="#cfc3cf" />
-              <YAxis allowDecimals={false} stroke="#cfc3cf" />
-              <Tooltip contentStyle={{ background: '#141014', border: '1px solid #c02691', color: '#f5f0f5' }} itemStyle={{ color: '#ff9dde' }} cursor={{ fill: '#360b29' }} />
+              <YAxis
+              allowDecimals={false}
+              stroke="#cfc3cf"
+              tick={(props) => {
+                const valor = props.payload.value;
+                const esCero = Number(valor) === 0;
+                return (
+                  <g transform={`translate(${props.x},${props.y})`}>
+                    <text x={0} y={0} dy={4} textAnchor="end" fill="#cfc3cf">
+                      {valor}
+                    </text>
+                    {esCero && (
+                      <text x={24} y={24} textAnchor="end" fill="#cfc3cf">
+                        Sección
+                      </text>
+                    )}
+                  </g>
+                );
+              }}
+            />
+              <Tooltip
+              labelFormatter={(label) => `Sección ${label}`}
+              formatter={(value) => Math.trunc(Number(value))}
+              contentStyle={{ background: '#141014', border: '1px solid #c02691', color: '#f5f0f5' }}
+              itemStyle={{ color: '#ff9dde' }}
+              cursor={{ fill: '#360b29' }}
+            />
               <Legend />
-              <Bar dataKey="votantes" barSize={120} fill="#e600a9" name="Cantidad de votantes">
+              <Bar dataKey="votantes" barSize={120} fill="#e600a9" name="Peso electoral">
                 <LabelList dataKey="votantes" position="insideTop" fill="#fff" />
               </Bar>
-              <Bar dataKey="metaPromocion" barSize={120} fill="#1677ff" name="meta de promoción">
-                <LabelList dataKey="metaPromocion" position="insideTop" fill="#fff" formatter={(value) => Number(value).toLocaleString('es-MX', { maximumFractionDigits: 1 })} />
+              <Bar dataKey="metaPromocion" barSize={120} fill="#1677ff" name="Meta de promoción">
+                <LabelList dataKey="metaPromocion" position="insideTop" fill="#fff" formatter={(value) => Math.trunc(Number(value))} />
               </Bar>
-              <Bar dataKey="unicos" barSize={120} fill="#389e0d" name="unicos">
-                <LabelList dataKey="unicos" position="insideTop" fill="#fff" formatter={(value) => Number(value).toLocaleString('es-MX', { maximumFractionDigits: 1 })} />
+              <Bar dataKey="unicos" barSize={120} fill="#389e0d" name="Meta de votación">
+                <LabelList dataKey="unicos" position="insideTop" fill="#fff" formatter={(value) => Math.trunc(Number(value))} />
               </Bar>
-              <Bar dataKey="personas" barSize={120} fill="#d46b08" name="Confirmados" zIndex={1500}>
+              <Bar dataKey="personas" barSize={120} fill="#d46b08" name="Únicos" zIndex={1500}>
                 <LabelList dataKey="personas" position="top" offset={10} fill="#fff" />
               </Bar>
             </BarChart>

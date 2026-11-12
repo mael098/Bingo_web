@@ -1,15 +1,18 @@
-+Poner sección al número de las secciones.
-+En el cuadro que aparece cuando se pasa el ratón sobre las barras que también aparezca la palabra sección.
-+ La palabra cantidad de votantes se cambia por peso electoral.
-+ La palabra confirmados se cambia a únicos
-+ La palabra meta de promoción se cambia la m por M mayúscula
-+ El 30% se cambia a Meta de votación
-+ Cuando se abre la ventana emergente Votantes de la Sección 34 se cambia por Peso electoral.
-+ Agregar el campo de redes sociales a la captura.
-+ Los números de las barras se deben mostrar como un entero
++Poner sección al número de las secciones Ok terminado.
++En el cuadro que aparece cuando se pasa el ratón sobre las barras que también aparezca la palabra sección Ok terminado.
++ La palabra cantidad de votantes se cambia por peso electoral Ok terminado.
++ La palabra confirmados se cambia a únicos Ok terminado.
++ La palabra meta de promoción se cambia la m por M mayúscula Ok terminado.
++ El 30% se cambia a Meta de votación Ok terminado.
++ Cuando se abre la ventana emergente Votantes de la Sección se cambia por Peso electoral Ok terminado.
++ Los números de las barras se deben mostrar como un entero Ok terminado.
++ En el mapa que tambien aparezca la sección del punto de referencia
+
+
 
 La ultima barra funciona como un semáforo, 
 
 Si la cantidad de únicos esta entre el 0 y 50% de la cantidad del 60% de la sección el color de la barra será rojo, del 51% al 75% Amarillo y del 76% al 100% o mas verde 
 
 
++ Cambio en la APP Agregar el campo de redes sociales a la captura.
