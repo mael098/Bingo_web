@@ -6,7 +6,7 @@
 + El 30% se cambia a Meta de votación Ok terminado.
 + Cuando se abre la ventana emergente Votantes de la Sección se cambia por Peso electoral Ok terminado.
 + Los números de las barras se deben mostrar como un entero Ok terminado.
-+ En el mapa que tambien aparezca la sección del punto de referencia
++ En el mapa que tambien aparezca la sección del punto de referencia Ok terminado.
 
 
 

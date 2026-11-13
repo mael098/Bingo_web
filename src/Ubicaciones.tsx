@@ -9,6 +9,7 @@ type Ubicacion = {
   longitud: number;
   nombre: string;
   direccion: string;
+  seccion: string;
 };
 
 function texto(value: unknown): string {
@@ -50,7 +51,7 @@ const MapContainer: React.FC<{ ubicaciones: Ubicacion[] }> = ({ ubicaciones }) =
         <MarkerF
           key={index}
           position={{ lat: loc.latitud, lng: loc.longitud }}
-          title={`${loc.nombre}\n${loc.direccion}`}
+          title={`${loc.nombre}\n${loc.direccion}\nSección: ${loc.seccion}`}
         />
       ))}
     </GoogleMap>
@@ -81,6 +82,8 @@ const Ubicaciones: React.FC = () => {
             longitud: coordenada(fields.longitud),
             nombre: [fields.nombre, fields.paterno, fields.materno]
               .map(texto).filter(Boolean).join(' ') || 'Nombre no registrado',
+            seccion: texto(fields.seccion) || texto(fields['sección']) ||
+              texto(fields.seccional) || 'No registrada',
             direccion: texto(fields.direccion) || texto(fields['dirección']) ||
               [
                 [fields.calle, fields.numero].map(texto).filter(Boolean).join(' '),
