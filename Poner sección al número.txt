@@ -12,7 +12,7 @@
 
 La ultima barra funciona como un semáforo, 
 
-Si la cantidad de únicos esta entre el 0 y 50% de la cantidad del 60% de la sección el color de la barra será rojo, del 51% al 75% Amarillo y del 76% al 100% o mas verde 
+Si la cantidad de únicos esta entre el 0 y 50% de la cantidad del 60% de la sección el color de la barra será rojo, del 51% al 75% Amarillo y del 76% al 100% o mas verde Ok terminado
 
 
 + Cambio en la APP Agregar el campo de redes sociales a la captura.

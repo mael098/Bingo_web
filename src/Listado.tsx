@@ -3,7 +3,7 @@ import { getSession } from './session';
 import { agruparPorSeccion, cargarColeccion, cargarPersonas } from './personas';
 import { Table, Typography, Image, Spin, Alert, Radio, Button, Input, Modal } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList } from 'recharts';
+import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList } from 'recharts';
 
 import { mapearPersonas } from './personasTabla';
 import type { PersonaFila as Afiliado, PersonaApiItem as AfiliadoApiItem } from './personasTabla';
@@ -22,6 +22,13 @@ type AfiliadosApiResponse = {
     };
   };
 };
+
+function colorPersonas(personas: number, votantes: number): string {
+  const meta = votantes * 0.6;
+  if (personas <= meta * 0.5) return '#ff4d4f';
+  if (personas <= meta * 0.75) return '#fadb14';
+  return '#52c41a';
+}
 
 const Listado: React.FC = () => {
   const [data, setData] = useState<Afiliado[]>([]);
@@ -494,6 +501,9 @@ const Listado: React.FC = () => {
               <LabelList dataKey="unicos" position="insideTop" fill="#fff" formatter={(value) => Math.trunc(Number(value))} />
             </Bar>
             <Bar dataKey="personas" barSize={40} fill="#d46b08" name="Únicos" zIndex={1500}>
+              {chartData.map((item) => (
+                <Cell key={item.seccion} fill={colorPersonas(item.personas, item.votantes)} />
+              ))}
               <LabelList dataKey="personas" position="top" offset={10} fill="#fff" />
             </Bar>
           </BarChart>
@@ -554,6 +564,7 @@ const Listado: React.FC = () => {
                 <LabelList dataKey="unicos" position="insideTop" fill="#fff" formatter={(value) => Math.trunc(Number(value))} />
               </Bar>
               <Bar dataKey="personas" barSize={120} fill="#d46b08" name="Únicos" zIndex={1500}>
+                <Cell fill={colorPersonas(seccionAmpliada.personas, seccionAmpliada.votantes)} />
                 <LabelList dataKey="personas" position="top" offset={10} fill="#fff" />
               </Bar>
             </BarChart>
