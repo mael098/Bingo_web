@@ -80,7 +80,7 @@ export default function CapturasArbol({ data }: { data: CapturaFila[] }) {
                 <foreignObject x={22} y={centro - 40} width={300} height={80}>
                   <button className="capturas-arbol-nodo capturas-arbol-padre" aria-expanded={!cerrados.has(padre.key)} onClick={() => alternar(padre.key)}>
                     <strong>{cerrados.has(padre.key) ? '+' : '−'} {padre.nombre}</strong>
-                    <span>{padre.cantidad} hijos{hijos.length && hijos.length !== padre.cantidad ? ` · ${hijos.length} coincidencias` : ''}</span>
+                    <span>{padre.cantidad} hijos{hijos.length > 0 && hijos.length !== padre.cantidad ? ` · ${hijos.length} coincidencias` : ''}</span>
                   </button>
                 </foreignObject>
                 {hijos.map((hijo, i) => (

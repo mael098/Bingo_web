@@ -17,3 +17,24 @@ de la barra será rojo, del 51% al 75% Amarillo y del 76% al 100% o mas verde Ok
 
 
 + Cambio en la APP Agregar el campo de redes sociales a la captura.
+
+
+
+En cuadro emergente:
+
+El reporte de promovidos por cada promotor en un reporte en PDF.
+
+1.- Sección.
+2.- Meta de promoción.
+3.- Únicos
+
+Que aparezca junto al número de únicos el % que representa esos únicos de la meta de votación en el caso de
+la sección 40 lo que representan lo 14 de los 1190.
+
+Revisar el Mapa porque no se ve. Esto ya quedo.
+
+El Mapa de ubicaciones que aparezcan todos los datos.
+
+Que se muestre tambien la clave de elector, 
+
+Opción de configuración para las graficas, que los porcentajes se puedan mover y configurar y se guarden en la base de datos, meta de votación, meta de unicos, etc.
