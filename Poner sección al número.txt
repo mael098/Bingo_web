@@ -16,22 +16,22 @@ Si la cantidad de únicos esta entre el 0 y 50% de la cantidad del 60% de la sec
 de la barra será rojo, del 51% al 75% Amarillo y del 76% al 100% o mas verde Ok terminado
 
 
-+ Cambio en la APP Agregar el campo de redes sociales a la captura.
++ Cambio en la APP Agregar el campo de redes sociales a la captura. Ok
 
 
 
 En cuadro emergente:
 
-El reporte de promovidos por cada promotor en un reporte en PDF.
+El reporte de promovidos por cada promotor en un reporte en PDF. Ok
 
-1.- Sección.
-2.- Meta de promoción.
-3.- Únicos
+1.- Sección. Ok
+2.- Meta de promoción. Ok
+3.- Únicos Ok
 
 Que aparezca junto al número de únicos el % que representa esos únicos de la meta de votación en el caso de
 la sección 40 lo que representan lo 14 de los 1190.
 
-Revisar el Mapa porque no se ve. Esto ya quedo.
+Revisar el Mapa porque no se ve. Ok
 
 El Mapa de ubicaciones que aparezcan todos los datos.
 

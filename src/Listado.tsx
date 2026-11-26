@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getSession } from './session';
 import { agruparPorSeccion, cargarColeccion, cargarPersonas } from './personas';
+import { CONFIGURACION_DEFAULT, cargarPersistencia } from './persistencia';
 import { Table, Typography, Image, Spin, Alert, Radio, Button, Input, Modal } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList } from 'recharts';
@@ -23,11 +24,51 @@ type AfiliadosApiResponse = {
   };
 };
 
-function colorPersonas(personas: number, votantes: number): string {
-  const meta = votantes * 0.6;
+function colorPersonas(personas: number, votantes: number, porcentajeMetaPromocion: number): string {
+  const meta = votantes * (porcentajeMetaPromocion / 100);
+  if (meta <= 0) return '#52c41a';
   if (personas <= meta * 0.5) return '#ff4d4f';
   if (personas <= meta * 0.75) return '#fadb14';
   return '#52c41a';
+}
+
+const ORDEN_TOOLTIP: Record<string, number> = {
+  metaPromocion: 0,
+  unicos: 1,
+  personas: 2,
+  votantes: 3,
+};
+
+function ordenarTooltip(item: { dataKey?: unknown }): number {
+  return typeof item.dataKey === 'string' && item.dataKey in ORDEN_TOOLTIP
+    ? ORDEN_TOOLTIP[item.dataKey]
+    : Number.MAX_SAFE_INTEGER;
+}
+
+type TooltipItem = {
+  dataKey?: unknown;
+  payload?: {
+    unicos?: number;
+  };
+};
+
+function formatearValorTooltip(
+  value: unknown,
+  name: string | number | undefined,
+  item: TooltipItem,
+): React.ReactNode {
+  const valor = Math.trunc(Number(value ?? 0));
+  if (item.dataKey === 'personas' || name === 'Únicos') {
+    const metaVotacion = Math.trunc(Number(item.payload?.unicos ?? 0));
+    const porcentaje = metaVotacion > 0 ? (valor / metaVotacion) * 100 : 0;
+    return (
+      <>
+        {valor}
+        <span style={{ marginLeft: 12 }}>{porcentaje.toFixed(2)}% de MV</span>
+      </>
+    );
+  }
+  return String(valor);
 }
 
 const Listado: React.FC = () => {
@@ -54,6 +95,7 @@ const Listado: React.FC = () => {
 
   const [chartLoading, setChartLoading] = useState(true);
   const [chartError, setChartError] = useState('');
+  const [porcentajeMetaPromocion, setPorcentajeMetaPromocion] = useState(CONFIGURACION_DEFAULT.metaPromocion);
 
   const fetchAfiliadosPage = useCallback(async (
     pagina: number,
@@ -360,19 +402,33 @@ const Listado: React.FC = () => {
   useEffect(() => {
     const controller = new AbortController();
     let fetching = false;
+    let timeoutId: number | undefined;
+    let refrescoSegundos = CONFIGURACION_DEFAULT.refrescoSegundos;
+
+    const programarSiguiente = () => {
+      if (controller.signal.aborted) return;
+      timeoutId = window.setTimeout(() => {
+        void fetchChartData();
+      }, Math.max(1, refrescoSegundos) * 1000);
+    };
+
     const fetchChartData = async () => {
       if (fetching || controller.signal.aborted) return;
       fetching = true;
       try {
         const session = getSession();
         if (!session) throw new Error('Inicia sesión nuevamente para cargar la gráfica.');
-        const [secciones, personas] = await Promise.all([
+        const [secciones, personas, config] = await Promise.all([
           cargarColeccion('secciones', session.jwt, controller.signal),
           cargarPersonas(session.jwt, controller.signal),
+          cargarPersistencia(controller.signal),
         ]);
+        refrescoSegundos = config.refrescoSegundos;
         const personasPorSeccion = new Map(
           agruparPorSeccion(personas).map(({ seccion, cantidad }) => [seccion, cantidad]),
         );
+        const factorPromocion = config.metaPromocion / 100;
+        const factorVotacion = config.metaVotacion / 100;
         const datos = secciones.map((registro) => {
           const campos = registro.attributes && typeof registro.attributes === 'object'
             ? registro.attributes as Record<string, unknown> : registro;
@@ -384,12 +440,13 @@ const Listado: React.FC = () => {
           return {
             seccion,
             votantes,
-            metaPromocion: Math.trunc(votantes * 0.6),
-            unicos: Math.trunc(votantes * 0.3),
+            metaPromocion: Math.trunc(votantes * factorPromocion),
+            unicos: Math.trunc(votantes * factorVotacion),
             personas: personasPorSeccion.get(seccion) ?? 0,
           };
         }).sort((a, b) => a.seccion.localeCompare(b.seccion, 'es', { numeric: true }));
         if (!controller.signal.aborted) {
+          setPorcentajeMetaPromocion(config.metaPromocion);
           setChartData(datos);
           setChartError('');
         }
@@ -399,13 +456,15 @@ const Listado: React.FC = () => {
         }
       } finally {
         fetching = false;
-        if (!controller.signal.aborted) setChartLoading(false);
+        if (!controller.signal.aborted) {
+          setChartLoading(false);
+          programarSiguiente();
+        }
       }
     };
     void fetchChartData();
-    const intervalId = window.setInterval(() => void fetchChartData(), 12000);
     return () => {
-      window.clearInterval(intervalId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       controller.abort();
     };
   }, []);
@@ -479,8 +538,9 @@ const Listado: React.FC = () => {
               }}
             />
             <Tooltip
+              itemSorter={ordenarTooltip}
               labelFormatter={(label) => `Sección ${label}`}
-              formatter={(value) => Math.trunc(Number(value))}
+              formatter={formatearValorTooltip}
               contentStyle={{ background: '#141014', border: '1px solid #c02691', color: '#f5f0f5' }}
               itemStyle={{ color: '#ff9dde' }}
               cursor={{ fill: '#360b29' }}
@@ -502,7 +562,7 @@ const Listado: React.FC = () => {
             </Bar>
             <Bar dataKey="personas" barSize={40} fill="#d46b08" name="Únicos" zIndex={1500}>
               {chartData.map((item) => (
-                <Cell key={item.seccion} fill={colorPersonas(item.personas, item.votantes)} />
+                <Cell key={item.seccion} fill={colorPersonas(item.personas, item.votantes, porcentajeMetaPromocion)} />
               ))}
               <LabelList dataKey="personas" position="top" offset={10} fill="#fff" />
             </Bar>
@@ -547,8 +607,9 @@ const Listado: React.FC = () => {
               }}
             />
               <Tooltip
+              itemSorter={ordenarTooltip}
               labelFormatter={(label) => `Sección ${label}`}
-              formatter={(value) => Math.trunc(Number(value))}
+              formatter={formatearValorTooltip}
               contentStyle={{ background: '#141014', border: '1px solid #c02691', color: '#f5f0f5' }}
               itemStyle={{ color: '#ff9dde' }}
               cursor={{ fill: '#360b29' }}
@@ -564,7 +625,7 @@ const Listado: React.FC = () => {
                 <LabelList dataKey="unicos" position="insideTop" fill="#fff" formatter={(value) => Math.trunc(Number(value))} />
               </Bar>
               <Bar dataKey="personas" barSize={120} fill="#d46b08" name="Únicos" zIndex={1500}>
-                <Cell fill={colorPersonas(seccionAmpliada.personas, seccionAmpliada.votantes)} />
+                <Cell fill={colorPersonas(seccionAmpliada.personas, seccionAmpliada.votantes, porcentajeMetaPromocion)} />
                 <LabelList dataKey="personas" position="top" offset={10} fill="#fff" />
               </Bar>
             </BarChart>

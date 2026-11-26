@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MenuOutlined, UserOutlined } from '@ant-design/icons';
+import { MenuOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { Layout, Menu, theme, Button } from 'antd';
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -19,6 +19,11 @@ const items2: MenuProps['items'] = [
       { key: '/capturas', label: 'Capturas' },
       { key: '/importacion', label: 'Importación' },
     ],
+  },
+  {
+    key: '/configuracion',
+    icon: React.createElement(SettingOutlined),
+    label: 'Configuración',
   },
 ];
 
