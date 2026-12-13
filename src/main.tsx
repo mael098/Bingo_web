@@ -15,6 +15,7 @@ import Bingo from './Bingo.tsx'
 import Capturas from './Capturas.tsx'
 import Importacion from './Importacion.tsx'
 import Configuracion from './Configuracion.tsx'
+import ManejoUsuarios from './ManejoUsuarios.tsx'
 
 
 const router = createBrowserRouter([
@@ -33,6 +34,7 @@ const router = createBrowserRouter([
           { path: "capturas", element: <Capturas /> },
           { path: "importacion", element: <Importacion /> },
           { path: "configuracion", element: <Configuracion /> },
+          { path: "manejo-de-usuarios", element: <ManejoUsuarios /> },
         ],
       },
     ],
