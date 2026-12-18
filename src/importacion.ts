@@ -1,6 +1,7 @@
 import { readSheet } from 'read-excel-file/browser';
 import Papa from 'papaparse';
 import { cargarColeccion } from './personas';
+import { API_BASE_URL } from './api';
 
 export type FilaImportacion = { fila: number; seccion: string; votantes: number };
 
@@ -61,7 +62,7 @@ export async function importarSecciones(
     const existe = id !== undefined;
     let response: Response;
     try {
-      response = await fetch(`https://bkend-tampico.icu/api/secciones${existe ? `/${encodeURIComponent(String(id))}` : ''}`, {
+      response = await fetch(`${API_BASE_URL}/api/secciones${existe ? `/${encodeURIComponent(String(id))}` : ''}`, {
         method: existe ? 'PUT' : 'POST',
         headers: { Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ data: { seccion: fila.seccion, votantes: fila.votantes } }),

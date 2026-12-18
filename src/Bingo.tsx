@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getSession } from './session';
+import { API_BASE_URL } from './api';
 import { agruparPorSeccion, cargarColeccion } from './personas';
 import type { SeccionCount } from './personas';
 import { Table, Typography, Spin, Alert } from 'antd';
@@ -53,7 +54,7 @@ const Bingo: React.FC = () => {
           'pagination[pageSize]': String(pageSize),
           'sort[0]': 'id:desc',
         });
-        const response = await fetch(`https://bkend-tampico.icu/api/bingos?${params.toString()}`, {
+        const response = await fetch(`${API_BASE_URL}/api/bingos?${params.toString()}`, {
           signal: controller.signal,
           headers: {
             Authorization: `Bearer ${token}`,

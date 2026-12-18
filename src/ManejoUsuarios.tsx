@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Alert, Button, Card, Col, Form, Input, Row } from "antd";
 import { getSession, isUserId } from "./session";
 import type { Session } from "./session";
+import { API_BASE_URL } from "./api";
 
 interface DatosUsuario {
   username: string;
@@ -21,6 +22,12 @@ function claveAlta(userId: Id) {
 interface AltaPendiente {
   usuarioId: Id;
   personaId?: Id;
+}
+
+async function detalleError(response: Response): Promise<string> {
+  const body = await response.json().catch(() => null);
+  const message = body?.error?.message;
+  return typeof message === "string" && message.trim() ? ` ${message}` : "";
 }
 
 function obtenerAltaPendiente(): AltaPendiente | undefined {
@@ -68,7 +75,7 @@ export default function ManejoUsuarios() {
     let personaId = altaPendiente?.personaId;
     try {
       if (usuarioId === undefined) {
-        const response = await fetch("https://bkend-tampico.icu/api/users", {
+        const response = await fetch(`${API_BASE_URL}/api/users`, {
           method: "POST",
           headers,
           body: JSON.stringify({
@@ -84,11 +91,11 @@ export default function ManejoUsuarios() {
         if (!response.ok) {
           throw new Error(response.status === 401 || response.status === 403
             ? "La sesión actual no tiene autorización para crear usuarios."
-            : `No se pudo guardar el usuario (código ${response.status}).`);
+            : `No se pudo guardar el usuario (código ${response.status}).${await detalleError(response)}`);
         }
 
         const resultado = await response.json().catch(() => null);
-        const id = resultado?.id ?? resultado?.data?.id;
+        const id = resultado?.documentId ?? resultado?.id ?? resultado?.data?.documentId ?? resultado?.data?.id;
         if (!isUserId(id)) throw new Error("El servidor confirmó el usuario, pero no devolvió su ID.");
 
         usuarioId = id;
@@ -99,7 +106,7 @@ export default function ManejoUsuarios() {
       if (personaId === undefined) {
         localStorage.setItem(clave, JSON.stringify({ usuarioId }));
         const { nombre, paterno, materno } = values;
-        const response = await fetch("https://bkend-tampico.icu/api/personas", {
+        const response = await fetch(`${API_BASE_URL}/api/personas`, {
           method: "POST",
           headers,
           body: JSON.stringify({
@@ -107,11 +114,11 @@ export default function ManejoUsuarios() {
           }),
         });
         if (!response.ok) {
-          throw new Error(`El usuario se guardó. No se pudo guardar la persona (código ${response.status}).`);
+          throw new Error(`El usuario se guardó. No se pudo guardar la persona (código ${response.status}).${await detalleError(response)}`);
         }
 
         const resultado = await response.json().catch(() => null);
-        const id = resultado?.data?.id ?? resultado?.id;
+        const id = resultado?.data?.documentId ?? resultado?.documentId ?? resultado?.data?.id ?? resultado?.id;
         if (!isUserId(id)) throw new Error("El servidor confirmó la persona, pero no devolvió su ID.");
 
         personaId = id;
@@ -119,15 +126,18 @@ export default function ManejoUsuarios() {
       }
 
       localStorage.setItem(clave, JSON.stringify({ usuarioId, personaId, capturistaPendiente: true }));
-      const response = await fetch("https://bkend-tampico.icu/api/capturistas", {
+      const response = await fetch(`${API_BASE_URL}/api/capturistas`, {
         method: "POST",
         headers,
         body: JSON.stringify({
-          data: { usuario: usuarioId, persona: personaId, nivel: 5 },
+          data: {
+            usuario: { connect: [{ documentId: String(usuarioId) }] },
+            persona: { connect: [{ documentId: String(personaId) }] },
+          },
         }),
       });
       if (!response.ok) {
-        throw new Error(`No se pudo guardar el capturista (código ${response.status}).`);
+        throw new Error(`No se pudo guardar el capturista (código ${response.status}).${await detalleError(response)}`);
       }
 
       localStorage.setItem(clave, JSON.stringify({ usuarioId, personaId }));
@@ -146,19 +156,32 @@ export default function ManejoUsuarios() {
     }
   };
 
+  const descartarAltaPendiente = () => {
+    const session = getSession();
+    if (session) localStorage.removeItem(claveAlta(session.userId));
+    setAltaPendiente(undefined);
+    setAviso(undefined);
+    form.resetFields();
+  };
+
   return (
     <Card title="Manejo de usuarios">
       {aviso && (
         <Alert type={aviso.tipo} title={aviso.texto} showIcon style={{ marginBottom: 16 }} />
       )}
       {altaPendiente && !guardando && (
-        <Alert
-          type="info"
-          title={altaPendiente.personaId === undefined
-            ? `Usuario guardado (ID ${altaPendiente.usuarioId}). Completa los datos de la persona.`
-            : "Usuario y persona guardados. Puedes reintentar el alta del capturista."}
-          style={{ marginBottom: 16 }}
-        />
+        <>
+          <Alert
+            type="info"
+            title={altaPendiente.personaId === undefined
+              ? `Usuario guardado (ID ${altaPendiente.usuarioId}). Completa los datos de la persona.`
+              : "Usuario y persona guardados. Puedes reintentar el alta del capturista."}
+            style={{ marginBottom: 16 }}
+          />
+          <Button onClick={descartarAltaPendiente} style={{ marginBottom: 16 }}>
+            Empezar otra alta
+          </Button>
+        </>
       )}
       <Form form={form} layout="vertical" onFinish={guardarUsuario} disabled={guardando}>
         <Row gutter={24}>

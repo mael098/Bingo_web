@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getSession } from './session';
+import { API_BASE_URL } from './api';
 import { agruparPorSeccion, cargarColeccion, cargarPersonas } from './personas';
 import { CONFIGURACION_DEFAULT, cargarPersistencia } from './persistencia';
 import { Table, Typography, Image, Spin, Alert, Radio, Button, Input, Modal } from 'antd';
@@ -119,7 +120,7 @@ const Listado: React.FC = () => {
       const filtroCampo = filtroSeleccionado === 'tipo' ? 'tipoafiliacion' : filtroSeleccionado;
       params.set(`filters[${filtroCampo}][$containsi]`, textoFiltro.trim());
     }
-    const response = await fetch(`https://bkend-tampico.icu/api/personas?${params.toString()}`, {
+    const response = await fetch(`${API_BASE_URL}/api/personas?${params.toString()}`, {
       signal,
       headers: {
         Authorization: `Bearer ${token}`,

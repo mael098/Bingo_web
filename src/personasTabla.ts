@@ -1,3 +1,5 @@
+import { API_BASE_URL } from './api';
+
 export type PersonaApiItem = Record<string, unknown>;
 export type PersonaFila = {
   key: string;
@@ -33,7 +35,7 @@ export function mapearPersonas(items: PersonaApiItem[]): PersonaFila[] {
     let foto = '';
     if (url) {
       try {
-        const resolved = new URL(url, 'https://bkend-tampico.icu');
+        const resolved = new URL(url, API_BASE_URL);
         if (['https:', 'http:'].includes(resolved.protocol)) foto = resolved.href;
       } catch { /* Una URL inválida se muestra como imagen ausente. */ }
     }

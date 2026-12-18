@@ -1,6 +1,7 @@
 import { Button, Card, Form, Input, message } from "antd";
 import { useNavigate } from "react-router-dom";
 import { isUserId, saveSession } from "./session";
+import { API_BASE_URL } from "./api";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -8,7 +9,7 @@ export default function Login() {
 
   const onFinish = async (values: { identifier?: string; password?: string }) => {
     try {
-      const response = await fetch("https://bkend-tampico.icu/api/auth/local", {
+      const response = await fetch(`${API_BASE_URL}/api/auth/local`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

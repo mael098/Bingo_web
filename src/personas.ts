@@ -1,3 +1,5 @@
+import { API_BASE_URL } from './api';
+
 export type SeccionCount = { seccion: string; cantidad: number };
 
 type Persona = Record<string, unknown>;
@@ -37,7 +39,7 @@ export async function cargarColeccion(coleccion: string, jwt: string, signal?: A
       'sort[0]': 'id:asc',
     });
     if (populate) params.set('populate', populate);
-    const response = await fetch(`https://bkend-tampico.icu/api/${coleccion}?${params}`, {
+    const response = await fetch(`${API_BASE_URL}/api/${coleccion}?${params}`, {
       headers: { Authorization: `Bearer ${jwt}` },
       signal,
     });
